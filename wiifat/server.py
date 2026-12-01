@@ -96,52 +96,117 @@ def _requested_chart_window() -> chart.ChartWindow:
 
 
 _STYLE = """
+<link rel="stylesheet" href="/static/css/amber-console.css">
 <style>
-body { font-family: sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-h1, h2 { margin-bottom: .5rem; }
-table { border-collapse: collapse; width: 100%; margin: .75rem 0 1.5rem; }
-th, td { text-align: left; border-bottom: 1px solid #ddd; padding: .45rem; vertical-align: top; }
-.badge { display: inline-block; border-radius: .8rem; padding: .15rem .55rem; color: #fff; }
-.status { padding: .65rem; background: #f2f5f7; border-radius: .3rem; }
-.live-message { font-size: 1.15rem; font-weight: 600; }
-.live-detail { margin-top: .35rem; }
-.progress-track { height: .7rem; margin-top: .5rem; background: #d8dde1; border-radius: .4rem; overflow: hidden; }
-.progress-fill { width: 0; height: 100%; background: #3d8b5f; transition: width .15s linear; }
-form.inline { display: inline; margin-right: .25rem; }
-input, button { padding: .3rem .45rem; margin: .15rem; }
-button.small { font-size: .8rem; padding: .15rem .35rem; }
-.user-heading { display: flex; align-items: center; gap: .4rem; }
-.muted { color: #666; }
-img.chart { width: 100%; max-width: 900px; }
+/* App overlay on Amber Console (vendored, BSD-3). Some form markup is
+   pinned by tests, so bare button/input/select take the console look here
+   instead of carrying ac-btn / ac-input classes. Per-user badge colors are
+   the one deliberate break from the monochrome discharge ramp: identity
+   stays hued. */
+.ac-screen__body { max-width: 1100px; margin: 0 auto; }
+[hidden] { display: none !important; }
+.masthead { display: flex; align-items: baseline; gap: 12px; }
+.ac-panel { margin: 24px 0; }
+form { margin: 0; }
+form.inline { display: inline-block; margin: 2px 4px 2px 0; }
+button {
+  font-family: var(--ac-font-terminal);
+  font-size: var(--ac-type-body);
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: var(--ac-tracking-body);
+  color: var(--ac-ink);
+  background: transparent;
+  border: var(--ac-border-w) solid var(--ac-stroke);
+  box-shadow: var(--ac-glow-box);
+  text-shadow: var(--ac-glow-text);
+  border-radius: var(--ac-radius-sm);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+button:hover { color: var(--ac-ink-bright); border-color: var(--ac-ink-bright); }
+button.small { font-size: var(--ac-type-micro); padding: 3px 7px; }
+input:not([type="hidden"]):not([type="checkbox"]), select {
+  box-sizing: border-box;
+  font-family: var(--ac-font-terminal);
+  font-size: var(--ac-type-body);
+  color: var(--ac-ink-bright);
+  text-shadow: var(--ac-glow-text);
+  background: var(--ac-screen-well);
+  border: var(--ac-border-w) solid var(--ac-stroke-dim);
+  box-shadow: var(--ac-glow-box-dim);
+  border-radius: var(--ac-radius-sm);
+  padding: 4px 8px;
+  letter-spacing: var(--ac-tracking-body);
+  caret-color: var(--ac-ink-bright);
+}
+.badge {
+  display: inline-block;
+  font-family: var(--ac-font-micro);
+  font-size: var(--ac-type-micro);
+  line-height: 1.4;
+  letter-spacing: var(--ac-tracking-micro);
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 2px;
+  color: #fff;
+  text-decoration: none;
+  text-shadow: none;
+}
+a.badge:hover { color: #fff; }
+.user-heading h1 .badge { font-family: var(--ac-font-terminal); font-size: inherit; letter-spacing: var(--ac-tracking-body); line-height: 1.1; }
+.muted { color: var(--ac-ink-dim); text-shadow: none; }
+.live-detail { color: var(--ac-ink); }
+.live-detail:empty { display: none; }
+img.chart { display: block; width: 100%; }
+.user-heading { display: flex; align-items: center; gap: 8px; }
 </style>
 """
 
 
 _DASHBOARD = """
 <!doctype html><title>WiiFat</title>{{ style|safe }}
-<h1>WiiFat</h1>
-<div id="live-panel" class="status">
-  <div id="live-message" class="live-message">{{ status.message }}</div>
-  <div id="live-detail" class="live-detail"></div>
-  <div id="live-progress" class="progress-track" hidden><div id="live-progress-fill" class="progress-fill"></div></div>
-  <div id="live-battery" class="muted">{% if status.battery_pct is not none %}Battery {{ status.battery_pct }}%{% endif %}</div>
+<body class="ac-screen ac-bloom">
+<span class="ac-mesh"></span>
+<main class="ac-screen__body">
+<header class="masthead"><h1>WiiFat</h1><span class="ac-badge">Mass telemetry console</span></header>
+<div id="live-panel" class="ac-panel">
+  <span class="ac-panel__title">Live</span>
+  <div class="ac-stack">
+    <div id="live-message" class="ac-statusbar" role="status">{{ status.message }}</div>
+    <div id="live-detail" class="live-detail"></div>
+    <div id="live-progress" class="ac-meter" hidden>
+      <div id="live-progress-track" class="ac-meter__track" style="--ac-meter-value: 0" role="progressbar"
+           aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Measurement progress">
+        <div id="live-progress-fill" class="ac-meter__bar"></div>
+      </div>
+    </div>
+    <div id="live-battery" class="muted">{% if status.battery_pct is not none %}Battery {{ status.battery_pct }}%{% endif %}</div>
+  </div>
 </div>
 
-<form class="chart-window" method="get" action="{{ url_for('dashboard') }}">
-  <label>Show <select name="window" onchange="this.form.submit()">
-    {% for option in windows %}<option value="{{ option.key }}"{% if option.key == window.key %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
-  </select></label>
-  <noscript><button type="submit">Show</button></noscript>
-</form>
-<img class="chart" src="{{ url_for('chart_all', window=window.key) }}" alt="Weight chart">
+<div class="ac-panel ac-panel--dim">
+  <span class="ac-panel__title">Mass trend</span>
+  <div class="ac-stack">
+    <form class="chart-window" method="get" action="{{ url_for('dashboard') }}">
+      <label>Show <span class="ac-select"><select class="ac-input" name="window" onchange="this.form.submit()">
+        {% for option in windows %}<option value="{{ option.key }}"{% if option.key == window.key %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+      </select></span></label>
+      <noscript><button type="submit">Show</button></noscript>
+    </form>
+    <img class="chart" src="{{ url_for('chart_all', window=window.key) }}" alt="Weight chart">
+  </div>
+</div>
 
-<h2>Users</h2>
-<form method="post" action="{{ url_for('create_user_route') }}">
-  <input name="name" required placeholder="Name">
-  <input name="seed_weight" type="number" min="0.01" step="0.01" placeholder="Optional seed kg">
-  <button type="submit">Create user</button>
-</form>
-<table><tr><th>User</th><th>Latest</th><th>Assigned count</th><th>Model</th></tr>
+<div class="ac-panel">
+  <span class="ac-panel__title">Users</span>
+  <div class="ac-stack">
+    <form method="post" action="{{ url_for('create_user_route') }}" class="ac-row ac-row--wrap" style="--ac-gap: 8px">
+      <input name="name" required placeholder="Name">
+      <input name="seed_weight" type="number" min="0.01" step="0.01" placeholder="Optional seed kg">
+      <button type="submit">Create user</button>
+    </form>
+    <div class="ac-table-scroll"><table class="ac-table"><tr><th>User</th><th>Latest</th><th>Assigned count</th><th>Model</th></tr>
 {% for summary in summaries %}<tr>
   <td><a class="badge" style="background: {{ summary.user.color }}" href="{{ url_for('user_page', user_id=summary.user.id) }}">{{ summary.user.name }}</a>
     <form class="inline" method="post" action="{{ url_for('reroll_user_color_route', user_id=summary.user.id) }}"><button class="small" type="submit">reroll color</button></form></td>
@@ -149,10 +214,13 @@ _DASHBOARD = """
   <td>{{ summary.count }}</td>
   <td>{% if summary.user.mu_kg is not none %}μ {{ summary.user.mu_kg|weight }},
       σ {{ summary.user.sigma_kg|weight }}{% else %}unseeded{% endif %}</td>
-</tr>{% else %}<tr><td colspan="4">No users yet.</td></tr>{% endfor %}</table>
+</tr>{% else %}<tr><td colspan="4">No users yet.</td></tr>{% endfor %}</table></div>
+  </div>
+</div>
 
-<h2>Unclaimed</h2>
-<table><tr><th>Time</th><th>Weight</th><th>Claim</th></tr>
+<div class="ac-panel">
+  <span class="ac-panel__title">Unclaimed</span>
+  <div class="ac-table-scroll"><table class="ac-table"><tr><th>Time</th><th>Weight</th><th>Claim</th></tr>
 {% for item in unclaimed %}<tr><td>{{ item.timestamp|timestamp }}</td><td>{{ item.weight_kg|weight }}</td><td>
   {% for user in users %}<form class="inline" method="post" action="{{ url_for('assign_route') }}">
     <input type="hidden" name="measurement_id" value="{{ item.id }}">
@@ -167,21 +235,26 @@ _DASHBOARD = """
   <form class="inline" method="post" action="{{ url_for('delete_measurement_route', measurement_id=item.id) }}">
     <button type="submit">Delete</button>
   </form>
-</td></tr>{% else %}<tr><td colspan="3">Nothing waiting for a claim.</td></tr>{% endfor %}</table>
+</td></tr>{% else %}<tr><td colspan="3">Nothing waiting for a claim.</td></tr>{% endfor %}</table></div>
+</div>
 
-<h2>Latest weigh-ins</h2>
-<table><tr><th>Time</th><th>Weight</th><th>User</th><th>Assignment</th></tr>
+<div class="ac-panel">
+  <span class="ac-panel__title">Latest weigh-ins</span>
+  <div class="ac-table-scroll"><table class="ac-table"><tr><th>Time</th><th>Weight</th><th>User</th><th>Assignment</th></tr>
 {% for item in latest %}<tr><td>{{ item.timestamp|timestamp }}</td><td>{{ item.weight_kg|weight }}</td>
 <td>{% if item.user_id %}<span class="badge" style="background: {{ users_by_id[item.user_id].color }}">{{ users_by_id[item.user_id].name }}</span>{% else %}<span class="badge" style="background: {{ unassigned_color }}">unclaimed</span>{% endif %}</td>
 <td>{{ item.assign_method or '—' }}{% if item.assign_confidence is not none %} {{ '%.1f%%'|format(100 * item.assign_confidence) }}{% endif %}
 {% if item.user_id %}<form class="inline" method="post" action="{{ url_for('unassign_route') }}"><input type="hidden" name="measurement_id" value="{{ item.id }}"><button type="submit">Unassign</button></form>{% endif %}</td>
-</tr>{% else %}<tr><td colspan="4">No measurements yet.</td></tr>{% endfor %}</table>
+</tr>{% else %}<tr><td colspan="4">No measurements yet.</td></tr>{% endfor %}</table></div>
+</div>
+</main>
+</body>
 <script>
 (() => {
   const message = document.getElementById("live-message");
   const detail = document.getElementById("live-detail");
   const progress = document.getElementById("live-progress");
-  const progressFill = document.getElementById("live-progress-fill");
+  const progressTrack = document.getElementById("live-progress-track");
   const battery = document.getElementById("live-battery");
   const unassignedColor = "{{ unassigned_color }}";
   let showingResult = false;
@@ -215,8 +288,9 @@ _DASHBOARD = """
     const data = payload(event);
     if (showingResult) return;
     const fill = Math.max(0, Math.min(1, Number(data.fill) || 0));
-    progressFill.style.width = `${100 * fill}%`;
-    progressFill.setAttribute("aria-valuenow", String(Math.round(100 * fill)));
+    const pct = Math.round(100 * fill);
+    progressTrack.style.setProperty("--ac-meter-value", String(pct));
+    progressTrack.setAttribute("aria-valuenow", String(pct));
     if (data.state === "IDLE") {
       setText("Ready — step on to weigh.");
       detail.textContent = "";
@@ -230,7 +304,8 @@ _DASHBOARD = """
       progress.hidden = false;
     } else if (data.state === "MEASURED") {
       setText("Measurement complete…");
-      progressFill.style.width = "100%";
+      progressTrack.style.setProperty("--ac-meter-value", "100");
+      progressTrack.setAttribute("aria-valuenow", "100");
     }
   });
 
@@ -270,38 +345,55 @@ _DASHBOARD = """
 
 _USER_PAGE = """
 <!doctype html><title>{{ user.name }} — WiiFat</title>{{ style|safe }}{{ rename_style|safe }}
+<body class="ac-screen ac-bloom">
+<span class="ac-mesh"></span>
+<main class="ac-screen__body">
 <p><a href="{{ url_for('dashboard') }}">← Dashboard</a></p>
 <div class="user-heading"><h1><span class="badge editable-user-name" style="background: {{ user.color }}" data-user-name="{{ user.name }}" data-rename-url="{{ url_for('rename_user_route', user_id=user.id) }}" title="Double-click to edit display name">{{ user.name }}</span><span class="rename-error" aria-live="polite"></span></h1>
 <form class="inline" method="post" action="{{ url_for('reroll_user_color_route', user_id=user.id) }}"><button class="small" type="submit">reroll color</button></form></div>
 <form class="rename-fallback" method="post" action="{{ url_for('rename_user_route', user_id=user.id) }}">
   <label>Display name <input name="name" required value="{{ user.name }}"></label><button type="submit">Rename</button>
 </form>
-<form id="hidden-user-form" method="post" action="{{ url_for('set_user_hidden_route', user_id=user.id) }}">
-  <label><input id="hidden-user-toggle" type="checkbox" name="hidden" value="1"{% if user.hidden %} checked{% endif %}> Hide from dashboard</label>
-  <button type="submit">Save</button>
+<form id="hidden-user-form" method="post" action="{{ url_for('set_user_hidden_route', user_id=user.id) }}" class="ac-row ac-row--center" style="--ac-gap: 10px">
+  <label class="ac-check"><input id="hidden-user-toggle" type="checkbox" name="hidden" value="1"{% if user.hidden %} checked{% endif %}><span>Hide from dashboard</span></label>
+  <noscript><button type="submit">Save</button></noscript>
 </form>
 <p>{{ history|length }} assigned measurements. Model:
 {% if user.mu_kg is not none %}μ {{ user.mu_kg|weight }},
 σ {{ user.sigma_kg|weight }}{% else %}unseeded{% endif %}.</p>
-<form class="chart-window" method="get" action="{{ url_for('user_page', user_id=user.id) }}">
-  <label>Show <select name="window" onchange="this.form.submit()">
-    {% for option in windows %}<option value="{{ option.key }}"{% if option.key == window.key %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
-  </select></label>
-  <noscript><button type="submit">Show</button></noscript>
-</form>
-<img class="chart" src="{{ url_for('chart_user', user_id=user.id, window=window.key) }}" alt="{{ user.name }} chart">
-<h2>Add historical entry</h2>
-<form method="post" action="{{ url_for('add_manual_measurement_route', user_id=user.id) }}">
-  <label>Weight <input name="weight" type="number" min="0.01" step="0.01" required></label>
-  <label>Unit <select name="unit"><option value="kg">kg</option><option value="lb">lb</option></select></label>
-  <label>Date <input name="date" type="date" required></label>
-  <label>Time <input name="time" type="time"></label>
-  <button type="submit">Add entry</button>
-</form>
-<table><tr><th>Time</th><th>Weight</th><th>Method</th><th></th></tr>
+<div class="ac-panel ac-panel--dim">
+  <span class="ac-panel__title">Mass trend</span>
+  <div class="ac-stack">
+    <form class="chart-window" method="get" action="{{ url_for('user_page', user_id=user.id) }}">
+      <label>Show <span class="ac-select"><select class="ac-input" name="window" onchange="this.form.submit()">
+        {% for option in windows %}<option value="{{ option.key }}"{% if option.key == window.key %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+      </select></span></label>
+      <noscript><button type="submit">Show</button></noscript>
+    </form>
+    <img class="chart" src="{{ url_for('chart_user', user_id=user.id, window=window.key) }}" alt="{{ user.name }} chart">
+  </div>
+</div>
+
+<div class="ac-panel">
+  <span class="ac-panel__title">Add historical entry</span>
+  <form method="post" action="{{ url_for('add_manual_measurement_route', user_id=user.id) }}" class="ac-row ac-row--wrap ac-row--center" style="--ac-gap: 10px">
+    <label>Weight <input name="weight" type="number" min="0.01" step="0.01" required></label>
+    <label>Unit <span class="ac-select"><select class="ac-input" name="unit"><option value="kg">kg</option><option value="lb">lb</option></select></span></label>
+    <label>Date <input name="date" type="date" required></label>
+    <label>Time <input name="time" type="time"></label>
+    <button type="submit">Add entry</button>
+  </form>
+</div>
+
+<div class="ac-panel">
+  <span class="ac-panel__title">History</span>
+  <div class="ac-table-scroll"><table class="ac-table"><tr><th>Time</th><th>Weight</th><th>Method</th><th></th></tr>
 {% for item in history %}<tr><td>{{ item.timestamp|timestamp }}</td><td>{{ item.weight_kg|weight }}</td>
 <td>{{ item.assign_method or '—' }}</td><td>{% if item.source == 'manual' %}<form class="inline" method="post" action="{{ url_for('delete_measurement_route', measurement_id=item.id) }}"><button type="submit">Delete</button></form>{% else %}<form method="post" action="{{ url_for('unassign_route') }}"><input type="hidden" name="measurement_id" value="{{ item.id }}"><button>Unassign</button></form>{% endif %}</td></tr>
-{% endfor %}</table>
+{% endfor %}</table></div>
+</div>
+</main>
+</body>
 {{ rename_script|safe }}
 <script>
 document.getElementById("hidden-user-toggle").addEventListener("change", (event) => {
@@ -313,9 +405,8 @@ document.getElementById("hidden-user-toggle").addEventListener("change", (event)
 
 _USER_RENAME_STYLE = """
 <style>
-.badge .rename-input { width: auto; margin: 0; padding: 0; border: 0; outline: 1px solid #fff; background: transparent; color: #fff; font: inherit; }
-.rename-error { margin-left: .3rem; color: #b42318; font-size: .8rem; }
-.rename-fallback { font-size: .8rem; }
+.badge input.rename-input { width: auto; margin: 0; padding: 0; border: 0; outline: 1px solid #fff; background: transparent; color: #fff; font: inherit; letter-spacing: inherit; text-transform: inherit; box-shadow: none; text-shadow: none; border-radius: 0; }
+.rename-error { margin-left: 6px; color: var(--ac-ink-bright); font-family: var(--ac-font-micro); font-size: var(--ac-type-micro); letter-spacing: var(--ac-tracking-micro); text-transform: uppercase; }
 </style>
 """
 

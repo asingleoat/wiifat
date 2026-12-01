@@ -167,9 +167,9 @@ def test_flask_user_recognition_claim_unassign_chart_and_apis(tmp_path):
 
     dashboard = client.get("/")
     assert dashboard.status_code == 200
-    unclaimed_table = dashboard.data.split(b"<h2>Unclaimed</h2>", 1)[1].split(
-        b"</table>", 1
-    )[0]
+    unclaimed_table = dashboard.data.split(
+        b'<span class="ac-panel__title">Unclaimed</span>', 1
+    )[1].split(b"</table>", 1)[0]
     delete_form = (
         f'<form class="inline" method="post" action="/measurements/{visitor_id}/delete">'
         '\n    <button type="submit">Delete</button>\n  </form>'

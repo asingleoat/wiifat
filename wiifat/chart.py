@@ -22,6 +22,17 @@ from .db import Database
 from .units import POUNDS_PER_KG
 
 
+# Amber Console plasma/neon palette (wiifat/static/css/amber-console.css);
+# the chart chrome stays monochrome with the page, while per-user series
+# keep their identity colors.
+_CHART_SCREEN = "#100600"       # --ac-screen: unlit panel
+_CHART_RAISED = "#1b0c02"       # --ac-screen-raised: legend surface
+_CHART_INK_BRIGHT = "#ffa86d"   # --ac-emit-100: title
+_CHART_INK = "#ff6b08"          # --ac-emit-90: axis labels
+_CHART_INK_SECONDARY = "#dd5800"  # --ac-emit-70: tick and legend text
+_CHART_DIM = "#ab4500"          # --ac-emit-50: spines, tick marks
+_CHART_TRACE = "#5b2500"        # --ac-emit-30: grid
+
 TREND_TAU_DAYS = 10.0
 _SECONDS_PER_DAY = 86_400.0
 _SECONDS_PER_WEEK = 7.0 * _SECONDS_PER_DAY
@@ -154,7 +165,7 @@ def render_chart_png(
     """Render a general or per-user history chart as PNG bytes."""
     figure = render_chart_figure(db_path, days, user_id=user_id, now=now)
     output = BytesIO()
-    figure.savefig(output, format="png", dpi=140)
+    figure.savefig(output, format="png", dpi=140, facecolor=figure.get_facecolor())
     plt.close(figure)
     return output.getvalue()
 
@@ -230,10 +241,9 @@ def render_chart_figure(
     axis.set_title(title)
     axis.set_xlabel("Date (UTC)")
     axis.set_ylabel("Weight (kg)")
-    axis.grid(alpha=0.25)
+    axis.grid(color=_CHART_TRACE, linewidth=0.7)
     handles, labels = axis.get_legend_handles_labels()
-    if handles:
-        axis.legend(handles, labels)
+    legend = axis.legend(handles, labels) if handles else None
     figure.autofmt_xdate()
     if cutoff is not None:
         axis.set_xlim(_as_datetime(cutoff), _as_datetime(reference_time))
@@ -241,6 +251,22 @@ def render_chart_figure(
     low, high = axis.get_ylim()
     pounds_axis.set_ylim(low * POUNDS_PER_KG, high * POUNDS_PER_KG)
     pounds_axis.set_ylabel("Weight (lb)")
+
+    figure.patch.set_facecolor(_CHART_SCREEN)
+    axis.set_facecolor(_CHART_SCREEN)
+    axis.title.set_color(_CHART_INK_BRIGHT)
+    axis.xaxis.label.set_color(_CHART_INK)
+    axis.yaxis.label.set_color(_CHART_INK)
+    pounds_axis.yaxis.label.set_color(_CHART_INK)
+    axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
+    pounds_axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
+    for spine in (*axis.spines.values(), *pounds_axis.spines.values()):
+        spine.set_color(_CHART_DIM)
+    if legend is not None:
+        legend.get_frame().set_facecolor(_CHART_RAISED)
+        legend.get_frame().set_edgecolor(_CHART_DIM)
+        for text in legend.get_texts():
+            text.set_color(_CHART_INK_SECONDARY)
     figure.tight_layout()
     return figure
 

@@ -108,7 +108,7 @@ _STYLE = """
    (neon = 1.0 by definition), spread is its square root. Micro type is
    doubled from the 8px default — an integer multiple of the Silkscreen
    bitmap grid, so it scales crisp. */
-:root { --ac-halo-scatter: 0.5; --ac-halo-spread: 0.71; --ac-type-micro: 16px; color-scheme: dark; }
+:root { --ac-halo-scatter: 0.5; --ac-halo-spread: 0.71; --ac-type-micro: 18px; color-scheme: dark; }
 /* Scrollbars in the console's own language: the track is a recessed
    well, the thumb a dim-tier control that brightens on hover. Firefox
    takes the two-color form; Chromium takes the pseudo-elements. */
@@ -244,23 +244,35 @@ _WII_STYLE = """
 [hidden] { display: none !important; }
 body {
   font-family: "Nunito", "Segoe UI", sans-serif;
-  background: linear-gradient(#f6fafc, #e3ebf0) fixed;
+  /* The menu's pale grey glass with its faint horizontal scan texture. */
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, .5) 0 1px, transparent 1px 4px),
+    linear-gradient(#f2f6f8, #e2e9ed) fixed;
   color: #39454c;
   max-width: 1100px;
   margin: 2rem auto;
   padding: 0 1rem;
 }
+html { scrollbar-color: #c3ced5 transparent; }
+@supports selector(::-webkit-scrollbar) {
+  html { scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: 14px; height: 14px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #c3ced5; border-radius: 999px; border: 3px solid #eef2f5; }
+  ::-webkit-scrollbar-thumb:hover { background: #9fb4bf; }
+}
 .ac-mesh { display: none; }
-.masthead h1 { color: #00a0d8; font-weight: 800; font-size: 2.3rem; margin: 0 0 .5rem; }
+/* The console wordmark grey, not the shop blue. */
+.masthead h1 { color: #8f979c; font-weight: 800; font-size: 2.5rem; margin: 0 0 .5rem; letter-spacing: -.5px; }
 .ac-panel {
   background: #fff;
-  border: 1px solid #d8e1e6;
-  border-radius: 16px;
-  padding: 14px 18px;
+  border: 2px solid #dde3e7;
+  border-radius: 18px;
+  padding: 16px 20px;
   margin: 18px 0;
-  box-shadow: 0 2px 6px rgba(90, 110, 120, .08);
+  box-shadow: 0 2px 6px rgba(90, 110, 120, .08), inset 0 1px 0 #fff;
 }
-.ac-panel__title { display: block; font-weight: 800; color: #00a0d8; margin-bottom: 8px; }
+.ac-panel__title { display: block; font-weight: 800; color: #00a0d8; margin-bottom: 8px; font-size: 1.05rem; }
 .ac-stack { display: flex; flex-direction: column; gap: 12px; }
 .ac-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ac-statusbar {
@@ -276,10 +288,12 @@ body {
 .ac-meter__track { height: 14px; background: #dfe7ec; border-radius: 999px; overflow: hidden; box-shadow: inset 0 1px 2px rgba(60, 80, 90, .2); }
 .ac-meter__bar { width: calc(var(--ac-meter-value, 0) * 1%); height: 100%; background: linear-gradient(#6fd0f4, #13a0d8); border-radius: 999px; transition: width .15s linear; }
 .ac-check { display: inline-flex; align-items: center; gap: 6px; }
-table { border-collapse: collapse; width: 100%; font-size: .95rem; }
-th { background: #eef4f8; color: #5d6b74; }
-th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e4ebef; vertical-align: top; }
+table { border-collapse: collapse; width: 100%; font-size: 1rem; }
+th { background: #f2f6f8; color: #5d6b74; }
+/* Dotted separators, the way the console's settings screens ruled rows. */
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px dotted #c9d3d9; vertical-align: top; }
 tr:last-child td { border-bottom: none; }
+tbody tr:hover td, table tr:hover td { background: #f3fafd; }
 .badge {
   display: inline-block;
   border-radius: 999px;
@@ -288,32 +302,43 @@ tr:last-child td { border-bottom: none; }
   color: #fff;
   text-shadow: 0 1px 1px rgba(0, 0, 0, .2);
   text-decoration: none;
+  background-image: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 1px 1px rgba(60, 80, 90, .2);
 }
 form { margin: 0; }
 form.inline { display: inline-block; margin: 2px 4px 2px 0; }
 button {
   font-family: inherit;
-  font-weight: 700;
-  font-size: .9rem;
+  font-weight: 800;
+  font-size: .95rem;
   color: #0b87b8;
   background: linear-gradient(#ffffff, #eef2f4 45%, #dfe6ea);
   border: 1px solid #b9c6cd;
   border-radius: 999px;
-  padding: 6px 16px;
+  padding: 6px 18px;
   box-shadow: 0 1px 2px rgba(60, 80, 90, .15), inset 0 1px 0 #fff;
   cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
 }
-button:hover { background: linear-gradient(#ffffff, #e6f6fd 45%, #cdeefb); border-color: #7fcbe9; }
-button.small { font-size: .75rem; padding: 3px 10px; }
+/* The pointer-hover pop: a light lift and the selection glow. */
+button:hover {
+  background: linear-gradient(#ffffff, #e6f6fd 45%, #cdeefb);
+  border-color: #7fcbe9;
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px rgba(60, 180, 230, .3), 0 2px 5px rgba(60, 80, 90, .2), inset 0 1px 0 #fff;
+}
+button:active { transform: scale(.97); }
+button.small { font-size: .85rem; padding: 3px 12px; }
 input:not([type="hidden"]):not([type="checkbox"]), select {
   font-family: inherit;
-  font-size: .95rem;
+  font-size: 1rem;
   color: #39454c;
   background: #fff;
   border: 1px solid #c2ccd3;
   border-radius: 10px;
   padding: 6px 10px;
 }
+input:focus, select:focus { outline: 3px solid rgba(60, 180, 230, .35); outline-offset: 0; border-color: #7fcbe9; }
 a { color: #0b87b8; font-weight: 700; text-decoration: none; }
 a:hover { text-decoration: underline; }
 a.badge:hover { text-decoration: none; }
@@ -322,7 +347,19 @@ a.badge:hover { text-decoration: none; }
 img.chart { display: block; width: 100%; border-radius: 10px; }
 .user-heading { display: flex; align-items: center; gap: 8px; }
 .user-heading h1 { margin: 0; }
-.console-footer { margin: 2rem 0 1rem; color: #7b8a93; font-size: .85rem; }
+/* The bottom bar: a rounded glass band like the menu's lower rail. */
+.console-footer {
+  margin: 2rem 0 1rem;
+  color: #7b8a93;
+  font-size: .95rem;
+  background: linear-gradient(#ffffff, #eef2f4 50%, #e0e7eb);
+  border: 2px solid #dde3e7;
+  border-radius: 999px;
+  padding: 10px 22px;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 5px rgba(90, 110, 120, .1);
+  display: flex;
+  justify-content: center;
+}
 </style>
 """
 
@@ -795,7 +832,10 @@ def create_app(
 
     @app.template_filter("timestamp")
     def timestamp_filter(timestamp: float) -> str:
-        return format_timestamp(timestamp)
+        # Display at minute precision; storage keeps format_timestamp.
+        return datetime.fromtimestamp(timestamp, timezone.utc).strftime(
+            "%Y-%m-%dT%H:%MZ"
+        )
 
     @app.get("/events")
     def events() -> Response:

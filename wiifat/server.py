@@ -108,7 +108,19 @@ _STYLE = """
    (neon = 1.0 by definition), spread is its square root. Micro type is
    doubled from the 8px default — an integer multiple of the Silkscreen
    bitmap grid, so it scales crisp. */
-:root { --ac-halo-scatter: 0.5; --ac-halo-spread: 0.71; --ac-type-micro: 16px; }
+:root { --ac-halo-scatter: 0.5; --ac-halo-spread: 0.71; --ac-type-micro: 16px; color-scheme: dark; }
+/* Scrollbars in the console's own language: the track is a recessed
+   well, the thumb a dim-tier control that brightens on hover. Firefox
+   takes the two-color form; Chromium takes the pseudo-elements. */
+html { scrollbar-color: var(--ac-emit-50) var(--ac-screen-well); }
+@supports selector(::-webkit-scrollbar) {
+  html { scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: 14px; height: 14px; }
+  ::-webkit-scrollbar-track { background: var(--ac-screen-well); }
+  ::-webkit-scrollbar-thumb { background: var(--ac-emit-50); border: 2px solid var(--ac-screen-well); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ac-emit-70); }
+  ::-webkit-scrollbar-corner { background: var(--ac-screen-well); }
+}
 .ac-screen__body { max-width: 1100px; margin: 0 auto; }
 [hidden] { display: none !important; }
 .console-footer { margin: 32px 0 16px; }

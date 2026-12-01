@@ -161,9 +161,10 @@ def render_chart_png(
     *,
     user_id: int | None = None,
     now: float | None = None,
+    theme: str = "amber",
 ) -> bytes:
     """Render a general or per-user history chart as PNG bytes."""
-    figure = render_chart_figure(db_path, days, user_id=user_id, now=now)
+    figure = render_chart_figure(db_path, days, user_id=user_id, now=now, theme=theme)
     output = BytesIO()
     figure.savefig(output, format="png", dpi=140, facecolor=figure.get_facecolor())
     plt.close(figure)
@@ -176,6 +177,7 @@ def render_chart_figure(
     *,
     user_id: int | None = None,
     now: float | None = None,
+    theme: str = "amber",
 ):
     """Build a history chart figure; the caller owns closing it."""
     if days is not None and days < 0:
@@ -241,7 +243,10 @@ def render_chart_figure(
     axis.set_title(title)
     axis.set_xlabel("Date (UTC)")
     axis.set_ylabel("Weight (kg)")
-    axis.grid(color=_CHART_TRACE, linewidth=0.7)
+    if theme == "amber":
+        axis.grid(color=_CHART_TRACE, linewidth=0.7)
+    else:
+        axis.grid(alpha=0.25)
     handles, labels = axis.get_legend_handles_labels()
     legend = axis.legend(handles, labels) if handles else None
     figure.autofmt_xdate()
@@ -252,21 +257,22 @@ def render_chart_figure(
     pounds_axis.set_ylim(low * POUNDS_PER_KG, high * POUNDS_PER_KG)
     pounds_axis.set_ylabel("Weight (lb)")
 
-    figure.patch.set_facecolor(_CHART_SCREEN)
-    axis.set_facecolor(_CHART_SCREEN)
-    axis.title.set_color(_CHART_INK_BRIGHT)
-    axis.xaxis.label.set_color(_CHART_INK)
-    axis.yaxis.label.set_color(_CHART_INK)
-    pounds_axis.yaxis.label.set_color(_CHART_INK)
-    axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
-    pounds_axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
-    for spine in (*axis.spines.values(), *pounds_axis.spines.values()):
-        spine.set_color(_CHART_DIM)
-    if legend is not None:
-        legend.get_frame().set_facecolor(_CHART_RAISED)
-        legend.get_frame().set_edgecolor(_CHART_DIM)
-        for text in legend.get_texts():
-            text.set_color(_CHART_INK_SECONDARY)
+    if theme == "amber":
+        figure.patch.set_facecolor(_CHART_SCREEN)
+        axis.set_facecolor(_CHART_SCREEN)
+        axis.title.set_color(_CHART_INK_BRIGHT)
+        axis.xaxis.label.set_color(_CHART_INK)
+        axis.yaxis.label.set_color(_CHART_INK)
+        pounds_axis.yaxis.label.set_color(_CHART_INK)
+        axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
+        pounds_axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
+        for spine in (*axis.spines.values(), *pounds_axis.spines.values()):
+            spine.set_color(_CHART_DIM)
+        if legend is not None:
+            legend.get_frame().set_facecolor(_CHART_RAISED)
+            legend.get_frame().set_edgecolor(_CHART_DIM)
+            for text in legend.get_texts():
+                text.set_color(_CHART_INK_SECONDARY)
     figure.tight_layout()
     return figure
 

@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, time as datetime_time, timezone
 from typing import Callable
+from urllib.parse import urlsplit
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template_string, request, url_for
 
@@ -103,8 +104,12 @@ _STYLE = """
    instead of carrying ac-btn / ac-input classes. Per-user badge colors are
    the one deliberate break from the monochrome discharge ramp: identity
    stays hued. */
+/* Half-strength plasma: scatter is how much light reaches the halo
+   (neon = 1.0 by definition), spread is its square root. */
+:root { --ac-halo-scatter: 0.5; --ac-halo-spread: 0.71; }
 .ac-screen__body { max-width: 1100px; margin: 0 auto; }
 [hidden] { display: none !important; }
+.console-footer { margin: 32px 0 16px; }
 .masthead { display: flex; align-items: baseline; gap: 12px; }
 .ac-panel { margin: 24px 0; }
 form { margin: 0; }
@@ -161,6 +166,57 @@ a.badge:hover { color: #fff; }
 img.chart { display: block; width: 100%; }
 .user-heading { display: flex; align-items: center; gap: 8px; }
 </style>
+"""
+
+
+_PLAIN_STYLE = """
+<style>
+/* Plain fallback theme: the pre-console look, mapped onto the console
+   markup. Served instead of the amber stylesheet when the theme cookie
+   opts out, so the ac-* classes get modest equivalents here. */
+body { font-family: sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+h1, h2 { margin-bottom: .5rem; }
+.masthead { display: flex; align-items: baseline; gap: .6rem; }
+.masthead .ac-badge { color: #666; font-size: .85rem; }
+.ac-mesh { display: none; }
+.ac-panel { border: 1px solid #ddd; border-radius: .3rem; padding: .75rem; margin: 1.25rem 0; }
+.ac-panel__title { display: block; font-weight: 600; margin-bottom: .5rem; }
+.ac-stack { display: flex; flex-direction: column; gap: .75rem; }
+.ac-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.ac-statusbar { padding: .65rem; background: #f2f5f7; border-radius: .3rem; font-size: 1.15rem; font-weight: 600; }
+.ac-meter__track { height: .7rem; background: #d8dde1; border-radius: .4rem; overflow: hidden; }
+.ac-meter__bar { width: calc(var(--ac-meter-value, 0) * 1%); height: 100%; background: #3d8b5f; transition: width .15s linear; }
+.ac-check { display: inline-flex; align-items: center; gap: .3rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; border-bottom: 1px solid #ddd; padding: .45rem; vertical-align: top; }
+.badge { display: inline-block; border-radius: .8rem; padding: .15rem .55rem; color: #fff; text-decoration: none; }
+form { margin: 0; }
+form.inline { display: inline; margin-right: .25rem; }
+input, button, select { padding: .3rem .45rem; margin: .15rem; }
+button.small { font-size: .8rem; padding: .15rem .35rem; }
+.user-heading { display: flex; align-items: center; gap: .4rem; }
+.muted { color: #666; }
+img.chart { width: 100%; max-width: 900px; }
+.ac-toggle__track, .ac-toggle__state { display: none; }
+.console-footer { margin: 2rem 0 1rem; color: #666; font-size: .85rem; }
+.console-footer label { display: inline-flex; align-items: center; gap: .4rem; }
+[hidden] { display: none !important; }
+</style>
+"""
+
+
+_FOOTER = """
+<footer class="console-footer">
+  <form method="post" action="{{ url_for('set_theme_route') }}">
+    <label class="ac-toggle ac-toggle--input">
+      <span>Amber console</span>
+      <input type="checkbox" name="amber" onchange="this.form.submit()"{% if theme == 'amber' %} checked{% endif %}>
+      <span class="ac-toggle__track"><span class="ac-toggle__thumb"></span></span>
+      <span class="ac-toggle__state"></span>
+    </label>
+    <noscript><button type="submit">Apply</button></noscript>
+  </form>
+</footer>
 """
 
 
@@ -247,6 +303,7 @@ _DASHBOARD = """
 {% if item.user_id %}<form class="inline" method="post" action="{{ url_for('unassign_route') }}"><input type="hidden" name="measurement_id" value="{{ item.id }}"><button type="submit">Unassign</button></form>{% endif %}</td>
 </tr>{% else %}<tr><td colspan="4">No measurements yet.</td></tr>{% endfor %}</table></div>
 </div>
+""" + _FOOTER + """
 </main>
 </body>
 <script>
@@ -392,6 +449,7 @@ _USER_PAGE = """
 <td>{{ item.assign_method or '—' }}</td><td>{% if item.source == 'manual' %}<form class="inline" method="post" action="{{ url_for('delete_measurement_route', measurement_id=item.id) }}"><button type="submit">Delete</button></form>{% else %}<form method="post" action="{{ url_for('unassign_route') }}"><input type="hidden" name="measurement_id" value="{{ item.id }}"><button>Unassign</button></form>{% endif %}</td></tr>
 {% endfor %}</table></div>
 </div>
+""" + _FOOTER + """
 </main>
 </body>
 {{ rename_script|safe }}
@@ -406,7 +464,8 @@ document.getElementById("hidden-user-toggle").addEventListener("change", (event)
 _USER_RENAME_STYLE = """
 <style>
 .badge input.rename-input { width: auto; margin: 0; padding: 0; border: 0; outline: 1px solid #fff; background: transparent; color: #fff; font: inherit; letter-spacing: inherit; text-transform: inherit; box-shadow: none; text-shadow: none; border-radius: 0; }
-.rename-error { margin-left: 6px; color: var(--ac-ink-bright); font-family: var(--ac-font-micro); font-size: var(--ac-type-micro); letter-spacing: var(--ac-tracking-micro); text-transform: uppercase; }
+/* The var() fallbacks keep this one rule valid under both themes. */
+.rename-error { margin-left: 6px; color: var(--ac-ink-bright, #b42318); font-family: var(--ac-font-micro, inherit); font-size: var(--ac-type-micro, .8rem); letter-spacing: var(--ac-tracking-micro, normal); }
 </style>
 """
 
@@ -639,6 +698,23 @@ def create_app(
             headers={"Cache-Control": "no-cache"},
         )
 
+    def _active_theme() -> str:
+        return "plain" if request.cookies.get("theme") == "plain" else "amber"
+
+    def _theme_style() -> str:
+        return _STYLE if _active_theme() == "amber" else _PLAIN_STYLE
+
+    @app.post("/theme")
+    def set_theme_route() -> Response:
+        theme = "amber" if request.form.get("amber") else "plain"
+        referrer = urlsplit(request.referrer or "")
+        target = referrer.path or url_for("dashboard")
+        if referrer.query:
+            target += f"?{referrer.query}"
+        response = redirect(target)
+        response.set_cookie("theme", theme, max_age=5 * 365 * 24 * 3600)
+        return response
+
     @app.get("/")
     def dashboard() -> str:
         window = _requested_chart_window()
@@ -655,7 +731,8 @@ def create_app(
             status_snapshot = BoardStatus(status.message, status.battery_pct)
         return render_template_string(
             _DASHBOARD,
-            style=_STYLE,
+            style=_theme_style(),
+            theme=_active_theme(),
             status=status_snapshot,
             users=users,
             summaries=summaries,
@@ -676,7 +753,8 @@ def create_app(
             abort(404)
         return render_template_string(
             _USER_PAGE,
-            style=_STYLE,
+            style=_theme_style(),
+            theme=_active_theme(),
             rename_style=_USER_RENAME_STYLE,
             user=user,
             history=database.fetch_for_user(user_id, newest_first=True),
@@ -690,7 +768,7 @@ def create_app(
         window = _requested_chart_window()
         return Response(
             chart.render_chart_png(
-                database.path, window.days, now=time_fn()
+                database.path, window.days, now=time_fn(), theme=_active_theme()
             ),
             mimetype="image/png",
         )
@@ -706,6 +784,7 @@ def create_app(
                 window.days,
                 user_id=user_id,
                 now=time_fn(),
+                theme=_active_theme(),
             ),
             mimetype="image/png",
         )

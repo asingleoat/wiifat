@@ -719,3 +719,26 @@ def test_event_publisher_drops_oldest_for_slow_clients_without_blocking():
     assert '"sequence":98' in messages[0]
     assert '"sequence":99' in messages[1]
     publisher.unsubscribe(client)
+
+
+def test_theme_toggle_switches_stylesheet_and_chart(tmp_path):
+    app = create_app(str(tmp_path / "theme.sqlite3"))
+    app.config.update(TESTING=True)
+    client = app.test_client()
+
+    amber_marker = b"/static/css/amber-console.css"
+    assert amber_marker in client.get("/").data
+
+    response = client.post("/theme", data={})
+    assert response.status_code == 302
+    plain_dashboard = client.get("/").data
+    assert amber_marker not in plain_dashboard
+    assert b"Plain fallback theme" in plain_dashboard
+
+    chart_response = client.get("/chart.png?window=month")
+    assert chart_response.status_code == 200
+    assert chart_response.data.startswith(b"\x89PNG")
+
+    response = client.post("/theme", data={"amber": "on"})
+    assert response.status_code == 302
+    assert amber_marker in client.get("/").data

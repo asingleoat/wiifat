@@ -421,6 +421,7 @@ _CALIBRATE_PAGE = """
 <main class="ac-screen__body">
 <p><a href="{{ url_for('dashboard') }}">← Dashboard</a></p>
 <header class="masthead"><h1>Board setup</h1></header>
+<div id="conn-note" class="muted" hidden>Connection to the server lost — retrying…</div>
 
 <div class="ac-panel">
   <span class="ac-panel__title">Pairing</span>
@@ -519,6 +520,14 @@ _CALIBRATE_PAGE = """
       method: "POST",
       headers: {"Content-Type": "application/x-www-form-urlencoded"},
       body: new URLSearchParams(data || {}),
+    }).then((response) => {
+      if (!response.ok && response.status !== 409) {
+        appendLog(`Request failed (HTTP ${response.status}).`);
+      }
+      return response;
+    }).catch(() => {
+      appendLog("Request failed — could not reach the server.");
+      return {ok: false, status: 0};
     });
   }
 
@@ -577,8 +586,15 @@ _CALIBRATE_PAGE = """
 
   function sendAnswer(text) {
     if (!pending) return;
-    post("{{ url_for('calibrate_answer_route') }}", {prompt_id: pending.id, text: text});
-    showPrompt(null);
+    const current = pending;
+    controls.querySelectorAll("button, input").forEach((el) => { el.disabled = true; });
+    post("{{ url_for('calibrate_answer_route') }}", {prompt_id: current.id, text: text})
+      .then((response) => {
+        controls.querySelectorAll("button, input").forEach((el) => { el.disabled = false; });
+        // Hide the prompt only once the flow actually took the answer; a
+        // refused or failed send leaves it on screen to try again.
+        if (response.ok && pending === current) showPrompt(null);
+      });
   }
 
   continueButton.addEventListener("click", () => {
@@ -602,6 +618,8 @@ _CALIBRATE_PAGE = """
     post("{{ url_for('pair_cancel_route') }}");
   });
   monStart.addEventListener("click", () => {
+    monCells.textContent =
+      "Waiting for frames — if the board's light is off, press its power button.";
     post("{{ url_for('monitor_start_route') }}");
   });
   monStop.addEventListener("click", () => {
@@ -650,9 +668,12 @@ _CALIBRATE_PAGE = """
     }
   }
 
+  const connNote = byId("conn-note");
   const events = new EventSource("{{ url_for('calibrate_events') }}");
+  events.onerror = () => { connNote.hidden = false; };
   ["snapshot", "log", "prompt", "state", "pair-log", "pair-state", "frame"].forEach((name) => {
     events.addEventListener(name, (event) => {
+      connNote.hidden = true;
       try { handle(JSON.parse(event.data)); } catch (_error) {}
     });
   });

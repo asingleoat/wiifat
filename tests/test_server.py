@@ -727,7 +727,9 @@ def test_theme_toggle_switches_stylesheet_and_chart(tmp_path):
     client = app.test_client()
 
     amber_marker = b"/static/css/amber-console.css"
-    assert amber_marker in client.get("/").data
+    default_dashboard = client.get("/").data
+    assert amber_marker not in default_dashboard
+    assert b"Wii-inspired theme" in default_dashboard
 
     response = client.post("/theme", data={"theme": "plain"})
     assert response.status_code == 302

@@ -894,7 +894,7 @@ def create_app(
 
     def _active_theme() -> str:
         cookie = request.cookies.get("theme")
-        return cookie if cookie in _THEME_STYLES else "amber"
+        return cookie if cookie in _THEME_STYLES else "wii"
 
     def _theme_style() -> str:
         return _THEME_STYLES[_active_theme()]
@@ -902,7 +902,7 @@ def create_app(
     @app.post("/theme")
     def set_theme_route() -> Response:
         requested = request.form.get("theme", "")
-        theme = requested if requested in _THEME_STYLES else "amber"
+        theme = requested if requested in _THEME_STYLES else "wii"
         referrer = urlsplit(request.referrer or "")
         target = referrer.path or url_for("dashboard")
         if referrer.query:

@@ -729,7 +729,7 @@ def test_theme_toggle_switches_stylesheet_and_chart(tmp_path):
     amber_marker = b"/static/css/amber-console.css"
     assert amber_marker in client.get("/").data
 
-    response = client.post("/theme", data={})
+    response = client.post("/theme", data={"theme": "plain"})
     assert response.status_code == 302
     plain_dashboard = client.get("/").data
     assert amber_marker not in plain_dashboard
@@ -739,6 +739,15 @@ def test_theme_toggle_switches_stylesheet_and_chart(tmp_path):
     assert chart_response.status_code == 200
     assert chart_response.data.startswith(b"\x89PNG")
 
-    response = client.post("/theme", data={"amber": "on"})
+    response = client.post("/theme", data={"theme": "wii"})
+    assert response.status_code == 302
+    wii_dashboard = client.get("/").data
+    assert amber_marker not in wii_dashboard
+    assert b"Wii-inspired theme" in wii_dashboard
+    wii_chart = client.get("/chart.png?window=month")
+    assert wii_chart.status_code == 200
+    assert wii_chart.data.startswith(b"\x89PNG")
+
+    response = client.post("/theme", data={"theme": "amber"})
     assert response.status_code == 302
     assert amber_marker in client.get("/").data

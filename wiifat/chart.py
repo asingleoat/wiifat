@@ -34,14 +34,28 @@ _CHART_INK_SECONDARY = "#dd5800"  # --ac-emit-70: tick and legend text
 _CHART_DIM = "#ab4500"          # --ac-emit-50: spines, tick marks
 _CHART_TRACE = "#5b2500"        # --ac-emit-30: grid
 
-# The page's terminal face (TTF sibling of the woff2 the stylesheet uses;
-# matplotlib cannot read woff2), registered so amber charts can match.
-_TERMINAL_FONT_PATH = Path(__file__).resolve().parent / "static" / "fonts" / "VT323-Regular.ttf"
-if _TERMINAL_FONT_PATH.exists():
-    font_manager.fontManager.addfont(str(_TERMINAL_FONT_PATH))
-    _TERMINAL_FONT_FAMILY = "VT323"
-else:
-    _TERMINAL_FONT_FAMILY = "monospace"
+# Wii theme chrome: the Shop Channel's sky blue and greys on white.
+_WII_BLUE = "#00a0d8"
+_WII_INK = "#39454c"
+_WII_TICK = "#6b7880"
+_WII_GRID = "#d9e2e8"
+_WII_SPINE = "#c6d2d9"
+_WII_EDGE = "#d8e1e6"
+
+
+def _register_font(filename: str, family: str, fallback: str) -> str:
+    """Register a vendored TTF with matplotlib; TTF siblings of the woff2
+    files the stylesheets use, since matplotlib cannot read woff2."""
+    path = Path(__file__).resolve().parent / "static" / "fonts" / filename
+    if path.exists():
+        font_manager.fontManager.addfont(str(path))
+        return family
+    return fallback
+
+
+_TERMINAL_FONT_FAMILY = _register_font("VT323-Regular.ttf", "VT323", "monospace")
+_ROUNDED_FONT_FAMILY = _register_font("Nunito-Regular.ttf", "Nunito", "sans-serif")
+_register_font("Nunito-Bold.ttf", "Nunito", "sans-serif")
 
 TREND_TAU_DAYS = 10.0
 _SECONDS_PER_DAY = 86_400.0
@@ -255,6 +269,8 @@ def render_chart_figure(
     axis.set_ylabel("Weight (kg)")
     if theme == "amber":
         axis.grid(color=_CHART_TRACE, linewidth=0.7)
+    elif theme == "wii":
+        axis.grid(color=_WII_GRID, linewidth=0.8)
     else:
         axis.grid(alpha=0.25)
     handles, labels = axis.get_legend_handles_labels()
@@ -298,6 +314,35 @@ def render_chart_figure(
                 text.set_color(_CHART_INK_SECONDARY)
                 text.set_fontfamily(_TERMINAL_FONT_FAMILY)
                 text.set_fontsize(15)
+    elif theme == "wii":
+        axis.title.set_color(_WII_BLUE)
+        axis.title.set_fontfamily(_ROUNDED_FONT_FAMILY)
+        axis.title.set_fontsize(17)
+        axis.title.set_fontweight("bold")
+        for label in (axis.xaxis.label, axis.yaxis.label, pounds_axis.yaxis.label):
+            label.set_color(_WII_INK)
+            label.set_fontfamily(_ROUNDED_FONT_FAMILY)
+            label.set_fontsize(13)
+        axis.tick_params(
+            colors=_WII_SPINE,
+            labelcolor=_WII_TICK,
+            labelfontfamily=_ROUNDED_FONT_FAMILY,
+            labelsize=11,
+        )
+        pounds_axis.tick_params(
+            colors=_WII_SPINE,
+            labelcolor=_WII_TICK,
+            labelfontfamily=_ROUNDED_FONT_FAMILY,
+            labelsize=11,
+        )
+        for spine in (*axis.spines.values(), *pounds_axis.spines.values()):
+            spine.set_color(_WII_SPINE)
+        if legend is not None:
+            legend.get_frame().set_edgecolor(_WII_EDGE)
+            for text in legend.get_texts():
+                text.set_color(_WII_INK)
+                text.set_fontfamily(_ROUNDED_FONT_FAMILY)
+                text.set_fontsize(11)
     figure.tight_layout()
     return figure
 

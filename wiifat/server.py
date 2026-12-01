@@ -213,7 +213,6 @@ button.small { font-size: .8rem; padding: .15rem .35rem; }
 .user-heading { display: flex; align-items: center; gap: .4rem; }
 .muted { color: #666; }
 img.chart { width: 100%; max-width: 900px; }
-.ac-toggle__track, .ac-toggle__state { display: none; }
 .console-footer { margin: 2rem 0 1rem; color: #666; font-size: .85rem; }
 .console-footer label { display: inline-flex; align-items: center; gap: .4rem; }
 [hidden] { display: none !important; }
@@ -221,15 +220,121 @@ img.chart { width: 100%; max-width: 900px; }
 """
 
 
+_WII_STYLE = """
+<style>
+/* Wii-inspired theme: the Shop Channel's glossy white-and-sky-blue look
+   rebuilt from scratch — colors, gradients and shapes only, no Nintendo
+   assets. Nunito (OFL, vendored) stands in for the console's rounded
+   gothic. Served when the theme cookie says wii. */
+@font-face {
+  font-family: "Nunito";
+  src: url("/static/fonts/Nunito-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2026, U+2192;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("/static/fonts/Nunito-latin-ext.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2113;
+}
+:root { color-scheme: light; }
+[hidden] { display: none !important; }
+body {
+  font-family: "Nunito", "Segoe UI", sans-serif;
+  background: linear-gradient(#f6fafc, #e3ebf0) fixed;
+  color: #39454c;
+  max-width: 1100px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+.ac-mesh { display: none; }
+.masthead h1 { color: #00a0d8; font-weight: 800; font-size: 2.3rem; margin: 0 0 .5rem; }
+.ac-panel {
+  background: #fff;
+  border: 1px solid #d8e1e6;
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin: 18px 0;
+  box-shadow: 0 2px 6px rgba(90, 110, 120, .08);
+}
+.ac-panel__title { display: block; font-weight: 800; color: #00a0d8; margin-bottom: 8px; }
+.ac-stack { display: flex; flex-direction: column; gap: 12px; }
+.ac-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ac-statusbar {
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 60, 90, .35);
+  background: linear-gradient(#5fc9f0, #16a3dc 55%, #0d8ec4);
+  border-radius: 999px;
+  padding: 10px 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 3px rgba(50, 90, 110, .25);
+}
+.ac-meter__track { height: 14px; background: #dfe7ec; border-radius: 999px; overflow: hidden; box-shadow: inset 0 1px 2px rgba(60, 80, 90, .2); }
+.ac-meter__bar { width: calc(var(--ac-meter-value, 0) * 1%); height: 100%; background: linear-gradient(#6fd0f4, #13a0d8); border-radius: 999px; transition: width .15s linear; }
+.ac-check { display: inline-flex; align-items: center; gap: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th { background: #eef4f8; color: #5d6b74; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e4ebef; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+.badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  text-decoration: none;
+}
+form { margin: 0; }
+form.inline { display: inline-block; margin: 2px 4px 2px 0; }
+button {
+  font-family: inherit;
+  font-weight: 700;
+  font-size: .9rem;
+  color: #0b87b8;
+  background: linear-gradient(#ffffff, #eef2f4 45%, #dfe6ea);
+  border: 1px solid #b9c6cd;
+  border-radius: 999px;
+  padding: 6px 16px;
+  box-shadow: 0 1px 2px rgba(60, 80, 90, .15), inset 0 1px 0 #fff;
+  cursor: pointer;
+}
+button:hover { background: linear-gradient(#ffffff, #e6f6fd 45%, #cdeefb); border-color: #7fcbe9; }
+button.small { font-size: .75rem; padding: 3px 10px; }
+input:not([type="hidden"]):not([type="checkbox"]), select {
+  font-family: inherit;
+  font-size: .95rem;
+  color: #39454c;
+  background: #fff;
+  border: 1px solid #c2ccd3;
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+a { color: #0b87b8; font-weight: 700; text-decoration: none; }
+a:hover { text-decoration: underline; }
+a.badge:hover { text-decoration: none; }
+.muted { color: #8b979e; }
+.live-detail:empty { display: none; }
+img.chart { display: block; width: 100%; border-radius: 10px; }
+.user-heading { display: flex; align-items: center; gap: 8px; }
+.user-heading h1 { margin: 0; }
+.console-footer { margin: 2rem 0 1rem; color: #7b8a93; font-size: .85rem; }
+</style>
+"""
+
+
 _FOOTER = """
 <footer class="console-footer">
   <form method="post" action="{{ url_for('set_theme_route') }}">
-    <label class="ac-toggle ac-toggle--input">
-      <span>Amber console</span>
-      <input type="checkbox" name="amber" onchange="this.form.submit()"{% if theme == 'amber' %} checked{% endif %}>
-      <span class="ac-toggle__track"><span class="ac-toggle__thumb"></span></span>
-      <span class="ac-toggle__state"></span>
-    </label>
+    <label>Theme <span class="ac-select"><select class="ac-input" name="theme" onchange="this.form.submit()">
+      <option value="amber"{% if theme == 'amber' %} selected{% endif %}>Amber console</option>
+      <option value="wii"{% if theme == 'wii' %} selected{% endif %}>Wii</option>
+      <option value="plain"{% if theme == 'plain' %} selected{% endif %}>Plain</option>
+    </select></span></label>
     <noscript><button type="submit">Apply</button></noscript>
   </form>
 </footer>
@@ -716,15 +821,19 @@ def create_app(
             headers={"Cache-Control": "no-cache"},
         )
 
+    _THEME_STYLES = {"amber": _STYLE, "wii": _WII_STYLE, "plain": _PLAIN_STYLE}
+
     def _active_theme() -> str:
-        return "plain" if request.cookies.get("theme") == "plain" else "amber"
+        cookie = request.cookies.get("theme")
+        return cookie if cookie in _THEME_STYLES else "amber"
 
     def _theme_style() -> str:
-        return _STYLE if _active_theme() == "amber" else _PLAIN_STYLE
+        return _THEME_STYLES[_active_theme()]
 
     @app.post("/theme")
     def set_theme_route() -> Response:
-        theme = "amber" if request.form.get("amber") else "plain"
+        requested = request.form.get("theme", "")
+        theme = requested if requested in _THEME_STYLES else "amber"
         referrer = urlsplit(request.referrer or "")
         target = referrer.path or url_for("dashboard")
         if referrer.query:

@@ -22,12 +22,35 @@ Board in Dolphin).
   unknown-person hypothesis), ambiguous ones queue for a one-tap claim.
 - **Live dashboard** (`wiifat serve`): readiness and measurement progress in
   real time over SSE, weigh-in results as they happen, per-user EWMA trend
-  charts with kg/week slopes, battery status, JSON API.
+  charts with lb/week slopes, battery status, JSON API.
+- **Themes**: three looks — a Wii-nostalgia default, an amber plasma
+  console, and a plain fallback — switchable per browser from the page
+  footer; the charts restyle to match.
 - **Battery-aware**: the daemon powers the board off (Bluetooth disconnect)
   15 s after a weigh-in or 5 min of inactivity; the board's power button
   wakes it. Battery percentage is logged with every measurement.
 - **NixOS module**: `services.wiifat` runs the whole thing as a systemd
   service.
+
+## Themes
+
+The footer selector switches between three looks; the choice persists in a
+cookie and the matplotlib charts follow it. Screenshots show synthetic demo
+data.
+
+**Wii** (default) — the glossy white-and-sky-blue console look, rebuilt
+from scratch (colors, gradients and shapes only; no Nintendo assets), set
+in M PLUS Rounded 1c:
+
+![Wii theme dashboard](docs/screenshots/wii-dashboard.png)
+
+**Amber console** — a late-80s monochrome plasma panel built on the
+vendored [Amber Console](https://github.com/DutchDiederik/AmberConsole)
+framework (BSD-3), VT323 charts included:
+
+![Amber console theme dashboard](docs/screenshots/amber-dashboard.png)
+
+**Plain** — the unthemed original, for when you just want a web page.
 
 ## How it works
 

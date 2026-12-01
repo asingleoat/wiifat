@@ -185,8 +185,55 @@ services.wiifat = {
 ```
 
 The unit gets `SupplementaryGroups = [ "input" ]` for evdev access and can
-bind privileged ports (`port = 80`) via an ambient capability. Fronting it
-with an existing nginx as a name-based vhost also works well.
+bind privileged ports (`port = 80`) via an ambient capability.
+
+### Recommended: a LAN name
+
+The nicest daily driver is typing `wiifat` into any browser on your
+network. Keep the service loopback-only (the default) and put three small
+pieces in front of it:
+
+```nix
+services.wiifat.enable = true;   # loopback-only on 127.0.0.1:8480
+
+# 1. A name-based nginx vhost as the LAN-facing front door; it shares
+#    port 80 with anything else this machine hosts.
+services.nginx.enable = true;
+services.nginx.virtualHosts."wiifat.home.arpa" = {
+  listen = [ { addr = "0.0.0.0"; port = 80; } ];
+  locations."/".proxyPass = "http://127.0.0.1:8480";
+};
+```
+
+2. **A DNS record**: point `wiifat.home.arpa` at this machine in whatever
+   answers DNS for your LAN (Pi-hole, router, dnsmasq…), substituting your
+   own home domain for `home.arpa`.
+3. **A search domain**: have DHCP hand out that domain as the DNS search
+   suffix, so resolvers expand the bare word `wiifat` to
+   `wiifat.home.arpa`.
+
+Then `wiifat/` in the address bar lands on the dashboard — the trailing
+slash stops browsers from treating a lone word as a web search, and after
+the first visit autocomplete takes over. The service itself never listens
+on the LAN; nginx is the single point of exposure, and the one place to
+add auth or TLS later.
+
+**No configurable DNS on the network?** Two alternatives:
+
+- **mDNS**: skip nginx and DNS records entirely. Let the service face the
+  LAN itself —
+
+  ```nix
+  services.wiifat = { enable = true; host = "0.0.0.0"; port = 80; openFirewall = true; };
+  services.avahi = { enable = true; publish.enable = true; publish.addresses = true; };
+  ```
+
+  — and the dashboard is `http://<hostname>.local/` from any mDNS-capable
+  client (macOS and Windows out of the box, Linux with `nss-mdns`). On a
+  dedicated machine such as a Pi, set the hostname to `wiifat` and the URL
+  becomes `http://wiifat.local/`.
+- **Per-client hosts entries**: add `<machine-ip> wiifat` to each
+  client's hosts file. Blunt, but dependable and zero-infrastructure.
 
 **Security note**: the dashboard is plain unauthenticated HTTP by design —
 anyone on your network can see weights and edit users. Keep it on a trusted

@@ -116,7 +116,7 @@ def test_windowed_render_clips_warmed_trend_and_scatter(tmp_path):
     )
     slope = trend_slope_kg_per_week(full_trend)
     assert slope is not None
-    slope_text = f"{slope:+.2f} kg/wk"
+    slope_text = f"{slope * POUNDS_PER_KG:+.2f} lb/wk"
 
     windowed_figure = None
     all_time_figure = None

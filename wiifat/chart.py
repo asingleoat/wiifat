@@ -341,7 +341,11 @@ def _plot_user(
     if not has_curve:
         return
     slope = trend_slope_kg_per_week(full_trend)
-    label = name if slope is None else f"{name} ({slope:+.2f} kg/wk)"
+    label = (
+        name
+        if slope is None
+        else f"{name} ({slope * POUNDS_PER_KG:+.2f} lb/wk)"
+    )
     axis.plot(
         [_as_datetime(timestamp) for timestamp, _ in trend],
         [weight for _, weight in trend],

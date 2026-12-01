@@ -161,6 +161,8 @@ input:not([type="hidden"]):not([type="checkbox"]), select {
 a.badge:hover { color: #fff; }
 .user-heading h1 .badge { font-family: var(--ac-font-terminal); font-size: inherit; letter-spacing: var(--ac-tracking-body); line-height: 1.1; }
 .muted { color: var(--ac-ink-dim); text-shadow: none; }
+/* Console tables uppercase their cells, which would turn μ/σ into Μ/Σ. */
+.ac-table td.model { text-transform: none; }
 .live-detail { color: var(--ac-ink); }
 .live-detail:empty { display: none; }
 img.chart { display: block; width: 100%; }
@@ -268,7 +270,7 @@ _DASHBOARD = """
     <form class="inline" method="post" action="{{ url_for('reroll_user_color_route', user_id=summary.user.id) }}"><button class="small" type="submit">reroll color</button></form></td>
   <td>{{ summary.latest.weight_kg|weight if summary.latest else '—' }}</td>
   <td>{{ summary.count }}</td>
-  <td>{% if summary.user.mu_kg is not none %}μ {{ summary.user.mu_kg|weight }},
+  <td class="model">{% if summary.user.mu_kg is not none %}μ {{ summary.user.mu_kg|weight }},
       σ {{ summary.user.sigma_kg|weight }}{% else %}unseeded{% endif %}</td>
 </tr>{% else %}<tr><td colspan="4">No users yet.</td></tr>{% endfor %}</table></div>
   </div>

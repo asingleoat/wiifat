@@ -93,6 +93,10 @@ logged measurements.
 ./scripts/pair.sh
 ```
 
+(or, once the server is running, use the **Board setup** page linked from
+the dashboard footer — it walks pairing, a live readout, and calibration
+from the browser.)
+
 Press the red SYNC button inside the battery compartment while it scans
 (LEDs blink ~20 s per press; press again if needed). The script pairs,
 trusts, and connects; from then on the board's front power button

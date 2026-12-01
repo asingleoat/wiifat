@@ -152,8 +152,8 @@ def test_resume_after_calibration_resets_machine_and_reloads(tmp_path):
     # The reloaded calibration inverts the synthetic gains and offsets, so
     # the measured weight is the true 4 x 20 kg load.
     assert rows[0].weight_kg == pytest.approx(80.0, abs=0.1)
-    assert any("Calibration in progress" in line for line in statuses)
-    assert any("Calibration finished" in line for line in statuses)
+    assert any("weighing paused" in line for line in statuses)
+    assert any("scale resumed" in line for line in statuses)
 
 
 def test_web_calibration_wizard_end_to_end(tmp_path):

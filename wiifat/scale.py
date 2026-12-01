@@ -226,7 +226,7 @@ def run(
             if calibration_gate is not None and calibration_gate.active:
                 if not calibrating:
                     calibrating = True
-                    report_status("Calibration in progress — weighing paused.")
+                    report_status("Board reserved by the setup page — weighing paused.")
                 calibration_gate.feed(timestamp, dict(raw_corners))
                 continue
             if calibrating:
@@ -237,7 +237,7 @@ def run(
                 calibration_snapshot = calibration.snapshot_json()
                 machine = ScaleStateMachine()
                 power.note_disconnect()
-                report_status("Calibration finished; scale resumed.")
+                report_status("Setup session finished; scale resumed.")
             corrected = apply_calibration(raw_corners, calibration)
             total_kg = sum(corrected.values())
             measurement = machine.update(

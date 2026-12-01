@@ -107,6 +107,31 @@ class CalibrationSession:
         self._answers.put(_CANCEL)
         return True
 
+    def start_monitor(self) -> bool:
+        """Reserve the board for a live raw readout without calibrating."""
+        with self._lock:
+            if self.state in ("running", "monitor"):
+                return False
+            self.state = "monitor"
+            self.detail = ""
+            self.history = []
+            self.pending = None
+        if self._gate is not None:
+            self._gate.activate()
+        self._emit({"event": "state", "state": "monitor", "detail": ""})
+        return True
+
+    def stop_monitor(self) -> bool:
+        """Release a live readout back to normal weighing."""
+        with self._lock:
+            if self.state != "monitor":
+                return False
+            self.state = "idle"
+        if self._gate is not None:
+            self._gate.deactivate()
+        self._emit({"event": "state", "state": "idle", "detail": ""})
+        return True
+
     def snapshot(self) -> dict[str, object]:
         """State, pending prompt and event history for a joining client."""
         with self._lock:
@@ -134,20 +159,21 @@ class CalibrationSession:
 
     def feed(self, timestamp: float, corners: Mapping[str, float]) -> None:
         """Accept one raw board frame from the daemon (never blocks)."""
-        if self.state != "running":
+        if self.state not in ("running", "monitor"):
             return
-        frame = (timestamp, dict(corners))
-        try:
-            self._frames.put_nowait(frame)
-        except queue.Full:
-            try:
-                self._frames.get_nowait()
-            except queue.Empty:
-                pass
+        if self.state == "running":
+            frame = (timestamp, dict(corners))
             try:
                 self._frames.put_nowait(frame)
             except queue.Full:
-                pass
+                try:
+                    self._frames.get_nowait()
+                except queue.Empty:
+                    pass
+                try:
+                    self._frames.put_nowait(frame)
+                except queue.Full:
+                    pass
         now = time.monotonic()
         if now - self._last_frame_publish >= _FRAME_PUBLISH_INTERVAL_S:
             self._last_frame_publish = now

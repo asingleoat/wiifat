@@ -19,6 +19,7 @@ from flask import Flask, Response, abort, jsonify, redirect, render_template_str
 
 from . import chart, scale
 from .colors import UNASSIGNED_COLOR, color_from_key
+from .pairing import PairingSession
 from .scale import CalibrationGate
 from .webcalibrate import CalibrationSession
 from .db import Database, DuplicateUserNameError, User, format_timestamp
@@ -399,7 +400,7 @@ img.chart { display: block; width: 100%; border-radius: 10px; }
 
 _FOOTER = """
 <footer class="console-footer">
-  <a href="{{ url_for('calibrate_page') }}">Calibration</a>
+  <a href="{{ url_for('calibrate_page') }}">Board setup</a>
   <form method="post" action="{{ url_for('set_theme_route') }}">
     <label>Theme <span class="ac-select"><select class="ac-input" name="theme" onchange="this.form.submit()">
       <option value="amber"{% if theme == 'amber' %} selected{% endif %}>Amber console</option>
@@ -413,15 +414,45 @@ _FOOTER = """
 
 
 _CALIBRATE_PAGE = """
-<!doctype html><title>Calibration — WiiFat</title>{{ style|safe }}
+<!doctype html><title>Board setup — WiiFat</title>{{ style|safe }}
 <body>
 <div class="ac-screen ac-bloom">
 <span class="ac-mesh"></span>
 <main class="ac-screen__body">
 <p><a href="{{ url_for('dashboard') }}">← Dashboard</a></p>
-<header class="masthead"><h1>Calibration</h1></header>
+<header class="masthead"><h1>Board setup</h1></header>
 
 <div class="ac-panel">
+  <span class="ac-panel__title">Pairing</span>
+  <div class="ac-stack">
+    <p>Pairs (or re-connects) the board over Bluetooth. Open the battery
+    compartment first — you will press the red SYNC button when scanning
+    starts, and again if the first blink window passes without a match.</p>
+    <div class="ac-row ac-row--wrap" style="--ac-gap: 10px">
+      <button id="pair-start" type="button">Start pairing</button>
+      <button id="pair-cancel" type="button" hidden>Cancel pairing</button>
+    </div>
+    <div id="pair-state" aria-live="polite"></div>
+    <div id="pair-log" class="muted" style="max-height: 200px; overflow-y: auto; white-space: pre-wrap;"></div>
+  </div>
+</div>
+
+<div class="ac-panel">
+  <span class="ac-panel__title">Live readout</span>
+  <div class="ac-stack">
+    <p>Sanity-check the cells: put a known weight on the board and expect the
+    total in the right neighborhood, possibly biased — bias is what
+    calibration fixes. Weighing pauses while the readout is on.</p>
+    <div class="ac-row ac-row--wrap" style="--ac-gap: 10px">
+      <button id="mon-start" type="button">Start readout</button>
+      <button id="mon-stop" type="button" hidden>Stop readout</button>
+    </div>
+    <div id="mon-cells" class="muted">—</div>
+  </div>
+</div>
+
+<div class="ac-panel">
+  <span class="ac-panel__title">Calibration</span>
   <div class="ac-stack">
     <p>You need one precisely known mass (anything a kitchen scale can verify
     — sub-kilogram works) and two heavy unweighed objects, such as full water
@@ -474,6 +505,13 @@ _CALIBRATE_PAGE = """
   const noButton = byId("cal-no");
   const log = byId("cal-log");
   const cancelButton = byId("cal-cancel");
+  const pairStart = byId("pair-start");
+  const pairCancel = byId("pair-cancel");
+  const pairState = byId("pair-state");
+  const pairLog = byId("pair-log");
+  const monStart = byId("mon-start");
+  const monStop = byId("mon-stop");
+  const monCells = byId("mon-cells");
   let pending = null;
 
   function post(url, data) {
@@ -509,16 +547,32 @@ _CALIBRATE_PAGE = """
   function setState(state, detail) {
     const labels = {
       idle: "Ready.",
+      monitor: "Live readout running — weighing paused.",
       running: "Calibration running.",
       done: "Calibration complete.",
       failed: "Calibration failed: ",
       cancelled: "Calibration cancelled.",
     };
     stateBar.textContent = (labels[state] || state) + (detail || "");
-    runPanel.hidden = state === "idle";
+    runPanel.hidden = state === "idle" || state === "monitor";
     cancelButton.hidden = state !== "running";
     startButton.disabled = state === "running";
+    monStart.disabled = state === "running" || state === "monitor";
+    monStop.hidden = state !== "monitor";
     if (state !== "running") showPrompt(null);
+  }
+
+  function setPairState(state, detail) {
+    const labels = {
+      idle: "",
+      running: "Pairing…",
+      done: "",
+      failed: "Pairing failed: ",
+      cancelled: "Pairing cancelled.",
+    };
+    pairState.textContent = (labels[state] ?? state) + (detail || "");
+    pairStart.disabled = state === "running";
+    pairCancel.hidden = state !== "running";
   }
 
   function sendAnswer(text) {
@@ -541,6 +595,18 @@ _CALIBRATE_PAGE = """
   cancelButton.addEventListener("click", () => {
     post("{{ url_for('calibrate_cancel_route') }}");
   });
+  pairStart.addEventListener("click", () => {
+    post("{{ url_for('pair_start_route') }}");
+  });
+  pairCancel.addEventListener("click", () => {
+    post("{{ url_for('pair_cancel_route') }}");
+  });
+  monStart.addEventListener("click", () => {
+    post("{{ url_for('monitor_start_route') }}");
+  });
+  monStop.addEventListener("click", () => {
+    post("{{ url_for('monitor_stop_route') }}");
+  });
   startForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const data = new FormData(startForm);
@@ -553,9 +619,14 @@ _CALIBRATE_PAGE = """
   function handle(data) {
     if (data.event === "snapshot") {
       log.replaceChildren();
+      pairLog.replaceChildren();
       (data.history || []).forEach(handle);
       setState(data.state, data.detail);
       showPrompt(data.pending || null);
+      if (data.pairing) {
+        (data.pairing.history || []).forEach(handle);
+        setPairState(data.pairing.state, data.pairing.detail);
+      }
       return;
     }
     if (data.event === "log") {
@@ -565,15 +636,22 @@ _CALIBRATE_PAGE = """
       showPrompt(data);
     } else if (data.event === "state") {
       setState(data.state, data.detail);
+    } else if (data.event === "pair-log") {
+      pairLog.append(document.createTextNode(data.text + "\\n"));
+      pairLog.scrollTop = pairLog.scrollHeight;
+    } else if (data.event === "pair-state") {
+      setPairState(data.state, data.detail);
     } else if (data.event === "frame") {
-      cells.textContent = Object.entries(data.corners)
+      const line = Object.entries(data.corners)
         .map(([name, value]) => `${name} ${value.toFixed(2)}`)
         .join("   ") + `   total ${data.total.toFixed(2)} kg (raw)`;
+      cells.textContent = line;
+      monCells.textContent = line;
     }
   }
 
   const events = new EventSource("{{ url_for('calibrate_events') }}");
-  ["snapshot", "log", "prompt", "state", "frame"].forEach((name) => {
+  ["snapshot", "log", "prompt", "state", "pair-log", "pair-state", "frame"].forEach((name) => {
     events.addEventListener(name, (event) => {
       try { handle(JSON.parse(event.data)); } catch (_error) {}
     });
@@ -1032,6 +1110,11 @@ def create_app(
         gate=calibration_gate,
     )
     calibration_gate.attach(calibration_session.feed)
+    pairing_session = PairingSession(
+        publish=lambda event: calibration_publisher.publish(
+            str(event["event"]), event
+        ),
+    )
 
     app.extensions["wiifat"] = {
         "database": database,
@@ -1043,6 +1126,7 @@ def create_app(
         "inject_measurement": inject_measurement,
         "calibration_gate": calibration_gate,
         "calibration_session": calibration_session,
+        "pairing_session": pairing_session,
     }
 
     @app.template_filter("weight")
@@ -1135,10 +1219,33 @@ def create_app(
         calibration_session.cancel()
         return Response(status=204)
 
+    @app.post("/pair/start")
+    def pair_start_route() -> Response:
+        if not pairing_session.start():
+            abort(409)
+        return Response(status=204)
+
+    @app.post("/pair/cancel")
+    def pair_cancel_route() -> Response:
+        pairing_session.cancel()
+        return Response(status=204)
+
+    @app.post("/monitor/start")
+    def monitor_start_route() -> Response:
+        if not calibration_session.start_monitor():
+            abort(409)
+        return Response(status=204)
+
+    @app.post("/monitor/stop")
+    def monitor_stop_route() -> Response:
+        calibration_session.stop_monitor()
+        return Response(status=204)
+
     @app.get("/calibrate/events")
     def calibrate_events() -> Response:
         client = calibration_publisher.subscribe()
         snapshot = calibration_session.snapshot()
+        snapshot["pairing"] = pairing_session.snapshot_data()
 
         def stream():
             try:

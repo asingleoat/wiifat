@@ -19,6 +19,8 @@ from flask import Flask, Response, abort, jsonify, redirect, render_template_str
 
 from . import chart, scale
 from .colors import UNASSIGNED_COLOR, color_from_key
+from .scale import CalibrationGate
+from .webcalibrate import CalibrationSession
 from .db import Database, DuplicateUserNameError, User, format_timestamp
 from .recognize import RecognitionResult, UserModel, recognize, replay_belief
 from .statemachine import Measurement
@@ -123,7 +125,7 @@ html { scrollbar-color: var(--ac-emit-50) var(--ac-screen-well); }
 }
 .ac-screen__body { max-width: 1100px; margin: 0 auto; }
 [hidden] { display: none !important; }
-.console-footer { margin: 32px 0 16px; }
+.console-footer { margin: 32px 0 16px; display: flex; align-items: center; gap: 24px; }
 .masthead { display: flex; align-items: baseline; gap: 12px; }
 .ac-panel { margin: 24px 0; }
 form { margin: 0; }
@@ -213,7 +215,7 @@ button.small { font-size: .8rem; padding: .15rem .35rem; }
 .user-heading { display: flex; align-items: center; gap: .4rem; }
 .muted { color: #666; }
 img.chart { width: 100%; max-width: 900px; }
-.console-footer { margin: 2rem 0 1rem; color: #666; font-size: .85rem; }
+.console-footer { margin: 2rem 0 1rem; color: #666; font-size: .85rem; display: flex; align-items: center; gap: 1.5rem; }
 .console-footer label { display: inline-flex; align-items: center; gap: .4rem; }
 [hidden] { display: none !important; }
 </style>
@@ -388,6 +390,8 @@ img.chart { display: block; width: 100%; border-radius: 10px; }
   box-shadow: inset 0 1px 0 #fff, 0 2px 5px rgba(90, 110, 120, .1);
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 24px;
 }
 </style>
 """
@@ -395,6 +399,7 @@ img.chart { display: block; width: 100%; border-radius: 10px; }
 
 _FOOTER = """
 <footer class="console-footer">
+  <a href="{{ url_for('calibrate_page') }}">Calibration</a>
   <form method="post" action="{{ url_for('set_theme_route') }}">
     <label>Theme <span class="ac-select"><select class="ac-input" name="theme" onchange="this.form.submit()">
       <option value="amber"{% if theme == 'amber' %} selected{% endif %}>Amber console</option>
@@ -404,6 +409,177 @@ _FOOTER = """
     <noscript><button type="submit">Apply</button></noscript>
   </form>
 </footer>
+"""
+
+
+_CALIBRATE_PAGE = """
+<!doctype html><title>Calibration — WiiFat</title>{{ style|safe }}
+<body>
+<div class="ac-screen ac-bloom">
+<span class="ac-mesh"></span>
+<main class="ac-screen__body">
+<p><a href="{{ url_for('dashboard') }}">← Dashboard</a></p>
+<header class="masthead"><h1>Calibration</h1></header>
+
+<div class="ac-panel">
+  <div class="ac-stack">
+    <p>You need one precisely known mass (anything a kitchen scale can verify
+    — sub-kilogram works) and two heavy unweighed objects, such as full water
+    jugs, that each engage all four cells when centered. The guided flow takes
+    about ten minutes; weighing pauses while it runs. The reasoning behind the
+    procedure is in docs/calibration.md.</p>
+    <form id="cal-start" class="ac-row ac-row--wrap" style="--ac-gap: 10px">
+      <label>Rounds <span class="ac-select"><select class="ac-input" name="rounds">
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+      </select></span></label>
+      <label class="ac-check"><input type="checkbox" name="check" checked><span>Standing check afterwards</span></label>
+      <button type="submit">Start calibration</button>
+    </form>
+  </div>
+</div>
+
+<div id="cal-run" class="ac-panel" hidden>
+  <div class="ac-stack">
+    <div id="cal-state" class="ac-statusbar" role="status">Idle.</div>
+    <div id="cal-cells" class="muted">Live cell readout appears once the board is connected.</div>
+    <div id="cal-prompt-text" aria-live="polite"></div>
+    <div id="cal-controls" class="ac-row ac-row--wrap" style="--ac-gap: 10px" hidden>
+      <input id="cal-answer" class="ac-input" type="number" step="any" min="0" placeholder="kg" hidden>
+      <button id="cal-continue" type="button">Continue</button>
+      <button id="cal-yes" type="button" hidden>Save</button>
+      <button id="cal-no" type="button" hidden>Discard</button>
+    </div>
+    <div id="cal-log" class="muted" style="max-height: 320px; overflow-y: auto; white-space: pre-wrap;"></div>
+    <div class="ac-row"><button id="cal-cancel" type="button" hidden>Cancel calibration</button></div>
+  </div>
+</div>
+</main>
+</div>
+</body>
+<script>
+(() => {
+  const byId = (name) => document.getElementById(name);
+  const startForm = byId("cal-start");
+  const startButton = startForm.querySelector("button");
+  const runPanel = byId("cal-run");
+  const stateBar = byId("cal-state");
+  const cells = byId("cal-cells");
+  const promptText = byId("cal-prompt-text");
+  const controls = byId("cal-controls");
+  const answerInput = byId("cal-answer");
+  const continueButton = byId("cal-continue");
+  const yesButton = byId("cal-yes");
+  const noButton = byId("cal-no");
+  const log = byId("cal-log");
+  const cancelButton = byId("cal-cancel");
+  let pending = null;
+
+  function post(url, data) {
+    return fetch(url, {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams(data || {}),
+    });
+  }
+
+  function appendLog(text) {
+    log.append(document.createTextNode(text + "\\n"));
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function showPrompt(prompt) {
+    pending = prompt;
+    if (!prompt) {
+      promptText.textContent = "";
+      controls.hidden = true;
+      return;
+    }
+    promptText.textContent = prompt.text;
+    controls.hidden = false;
+    answerInput.hidden = prompt.kind !== "number";
+    continueButton.hidden = prompt.kind === "confirm";
+    continueButton.textContent = prompt.kind === "number" ? "Submit" : "Continue";
+    yesButton.hidden = prompt.kind !== "confirm";
+    noButton.hidden = prompt.kind !== "confirm";
+    if (prompt.kind === "number") answerInput.focus();
+  }
+
+  function setState(state, detail) {
+    const labels = {
+      idle: "Ready.",
+      running: "Calibration running.",
+      done: "Calibration complete.",
+      failed: "Calibration failed: ",
+      cancelled: "Calibration cancelled.",
+    };
+    stateBar.textContent = (labels[state] || state) + (detail || "");
+    runPanel.hidden = state === "idle";
+    cancelButton.hidden = state !== "running";
+    startButton.disabled = state === "running";
+    if (state !== "running") showPrompt(null);
+  }
+
+  function sendAnswer(text) {
+    if (!pending) return;
+    post("{{ url_for('calibrate_answer_route') }}", {prompt_id: pending.id, text: text});
+    showPrompt(null);
+  }
+
+  continueButton.addEventListener("click", () => {
+    sendAnswer(pending && pending.kind === "number" ? answerInput.value : "");
+  });
+  answerInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      sendAnswer(answerInput.value);
+    }
+  });
+  yesButton.addEventListener("click", () => sendAnswer("y"));
+  noButton.addEventListener("click", () => sendAnswer("n"));
+  cancelButton.addEventListener("click", () => {
+    post("{{ url_for('calibrate_cancel_route') }}");
+  });
+  startForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const data = new FormData(startForm);
+    post("{{ url_for('calibrate_start_route') }}", {
+      rounds: data.get("rounds"),
+      check: data.get("check") ? "1" : "",
+    });
+  });
+
+  function handle(data) {
+    if (data.event === "snapshot") {
+      log.replaceChildren();
+      (data.history || []).forEach(handle);
+      setState(data.state, data.detail);
+      showPrompt(data.pending || null);
+      return;
+    }
+    if (data.event === "log") {
+      appendLog(data.text);
+    } else if (data.event === "prompt") {
+      appendLog("> " + data.text);
+      showPrompt(data);
+    } else if (data.event === "state") {
+      setState(data.state, data.detail);
+    } else if (data.event === "frame") {
+      cells.textContent = Object.entries(data.corners)
+        .map(([name, value]) => `${name} ${value.toFixed(2)}`)
+        .join("   ") + `   total ${data.total.toFixed(2)} kg (raw)`;
+    }
+  }
+
+  const events = new EventSource("{{ url_for('calibrate_events') }}");
+  ["snapshot", "log", "prompt", "state", "frame"].forEach((name) => {
+    events.addEventListener(name, (event) => {
+      try { handle(JSON.parse(event.data)); } catch (_error) {}
+    });
+  });
+})();
+</script>
 """
 
 
@@ -735,6 +911,7 @@ def create_app(
     *,
     initial_status: str = "Scale daemon not started.",
     time_fn: Callable[[], float] = time.time,
+    config_path: str | None = None,
 ) -> Flask:
     """Create the web app without starting hardware, suitable for test clients."""
     app = Flask(__name__)
@@ -845,6 +1022,17 @@ def create_app(
         measurement_id = database.insert(measurement)
         return measurement_id, measurement_callback(measurement_id, measurement)
 
+    calibration_publisher = EventPublisher()
+    calibration_gate = CalibrationGate()
+    calibration_session = CalibrationSession(
+        config_path=config_path,
+        publish=lambda event: calibration_publisher.publish(
+            str(event["event"]), event
+        ),
+        gate=calibration_gate,
+    )
+    calibration_gate.attach(calibration_session.feed)
+
     app.extensions["wiifat"] = {
         "database": database,
         "status": status,
@@ -853,6 +1041,8 @@ def create_app(
         "on_progress": progress_callback,
         "publisher": publisher,
         "inject_measurement": inject_measurement,
+        "calibration_gate": calibration_gate,
+        "calibration_session": calibration_session,
     }
 
     @app.template_filter("weight")
@@ -910,6 +1100,62 @@ def create_app(
         response = redirect(target)
         response.set_cookie("theme", theme, max_age=5 * 365 * 24 * 3600)
         return response
+
+    @app.get("/calibrate")
+    def calibrate_page() -> str:
+        return render_template_string(
+            _CALIBRATE_PAGE, style=_theme_style(), theme=_active_theme()
+        )
+
+    @app.post("/calibrate/start")
+    def calibrate_start_route() -> Response:
+        try:
+            rounds = int(request.form.get("rounds", "1"))
+        except ValueError:
+            abort(400)
+        if not 1 <= rounds <= 5:
+            abort(400)
+        check = bool(request.form.get("check"))
+        if not calibration_session.start(rounds=rounds, check=check):
+            abort(409)
+        return Response(status=204)
+
+    @app.post("/calibrate/answer")
+    def calibrate_answer_route() -> Response:
+        try:
+            prompt_id = int(request.form.get("prompt_id", ""))
+        except ValueError:
+            abort(400)
+        if not calibration_session.answer(prompt_id, request.form.get("text", "")):
+            abort(409)
+        return Response(status=204)
+
+    @app.post("/calibrate/cancel")
+    def calibrate_cancel_route() -> Response:
+        calibration_session.cancel()
+        return Response(status=204)
+
+    @app.get("/calibrate/events")
+    def calibrate_events() -> Response:
+        client = calibration_publisher.subscribe()
+        snapshot = calibration_session.snapshot()
+
+        def stream():
+            try:
+                yield _sse_message("snapshot", snapshot)
+                while True:
+                    try:
+                        yield client.get(timeout=15.0)
+                    except queue.Empty:
+                        yield ": ping\n\n"
+            finally:
+                calibration_publisher.unsubscribe(client)
+
+        return Response(
+            stream(),
+            mimetype="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @app.get("/")
     def dashboard() -> str:
@@ -1177,7 +1423,9 @@ def run(
     scale_runner: Callable[..., int] = scale.run,
 ) -> int:
     """Run the POC threaded Flask server and its daemon background thread."""
-    app = create_app(db_path, initial_status="Starting scale daemon…")
+    app = create_app(
+        db_path, initial_status="Starting scale daemon…", config_path=config_path
+    )
     extension = app.extensions["wiifat"]
 
     def daemon() -> None:
@@ -1190,6 +1438,7 @@ def run(
                 on_measurement=extension["on_measurement"],
                 on_status=extension["set_status"],
                 on_progress=extension["on_progress"],
+                calibration_gate=extension["calibration_gate"],
             )
         except Exception as exc:
             # The dashboard status alone is easy to miss on a headless

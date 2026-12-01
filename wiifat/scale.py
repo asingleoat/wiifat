@@ -6,6 +6,7 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
 from dataclasses import replace
 from pathlib import Path
 from typing import Callable, Iterable
@@ -20,6 +21,37 @@ BatteryReader = Callable[[str | None], int | None]
 MeasurementCallback = Callable[[int, "Measurement"], None]
 StatusCallback = Callable[[str], None]
 ProgressCallback = Callable[[float, dict[str, str | float | None], float], None]
+
+
+class CalibrationGate:
+    """Shared switch between the daemon and a web calibration session.
+
+    While active, the daemon hands raw frames to the attached consumer and
+    stands down from weighing and power management, so placing calibration
+    masses neither logs phantom weigh-ins nor races the auto power-off.
+    """
+
+    def __init__(self) -> None:
+        self._active = threading.Event()
+        self._on_frame: Callable[[float, dict[str, float]], None] | None = None
+
+    def attach(self, on_frame: Callable[[float, dict[str, float]], None]) -> None:
+        self._on_frame = on_frame
+
+    @property
+    def active(self) -> bool:
+        return self._active.is_set()
+
+    def activate(self) -> None:
+        self._active.set()
+
+    def deactivate(self) -> None:
+        self._active.clear()
+
+    def feed(self, timestamp: float, corners: dict[str, float]) -> None:
+        consumer = self._on_frame
+        if consumer is not None:
+            consumer(timestamp, corners)
 
 
 class IdlePowerManager:
@@ -147,6 +179,7 @@ def run(
     on_measurement: MeasurementCallback | None = None,
     on_status: StatusCallback | None = None,
     on_progress: ProgressCallback | None = None,
+    calibration_gate: CalibrationGate | None = None,
 ) -> int:
     """Poll for a board, log measurements, and survive device removal."""
     database = Database(db_path)
@@ -188,7 +221,23 @@ def run(
                 on_connect=connected,
                 on_disconnect=disconnected,
             )
+        calibrating = False
         for timestamp, raw_corners in samples:
+            if calibration_gate is not None and calibration_gate.active:
+                if not calibrating:
+                    calibrating = True
+                    report_status("Calibration in progress — weighing paused.")
+                calibration_gate.feed(timestamp, dict(raw_corners))
+                continue
+            if calibrating:
+                # The session may have saved a new fit; pick it up, forget
+                # any half-seen occupancy, and restart the activity window.
+                calibrating = False
+                calibration = load_calibration(config_path) or Calibration.identity()
+                calibration_snapshot = calibration.snapshot_json()
+                machine = ScaleStateMachine()
+                power.note_disconnect()
+                report_status("Calibration finished; scale resumed.")
             corrected = apply_calibration(raw_corners, calibration)
             total_kg = sum(corrected.values())
             measurement = machine.update(

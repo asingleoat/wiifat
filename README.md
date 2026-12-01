@@ -12,10 +12,13 @@ Board in Dolphin).
 
 - **Automatic scale**: step-on detection, stable-window capture, dynamic
   tare, SQLite logging — no buttons, no app on your phone.
-- **Real calibration** (`wiifat calibrate`): per-cell gains and offsets from
-  one small kitchen-scale-verified mass plus two unweighed heavy objects
-  (water jugs). Recovers offsets that taring cannot see — including cells
-  whose readings clip to zero. Math and identifiability analysis in
+- **Real calibration** (`wiifat calibrate`, or the guided wizard at
+  `/calibrate` in the dashboard): per-cell gains and offsets from one small
+  kitchen-scale-verified mass plus two unweighed heavy objects (water
+  jugs). Recovers offsets that taring cannot see — including cells whose
+  readings clip to zero. While the web wizard runs, the daemon pauses
+  weighing and auto power-off, then reloads the new fit when it finishes.
+  Math and identifiability analysis in
   [docs/calibration.md](docs/calibration.md).
 - **Multi-user**: named users with per-user colors; weigh-ins auto-assigned
   by a Bayesian recognizer (per-user weight belief + an explicit

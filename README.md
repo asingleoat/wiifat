@@ -148,7 +148,9 @@ python -m wiifat calibrate --check
 
 You need: one precisely known mass (anything your kitchen or coffee scale
 can verify — sub-kilogram is fine) and two heavy unweighed objects (full
-water jugs work) that each engage all four cells when centered. The guided
+water jugs work), each of which is heavy enough to pull all four corner
+measurements positive when the weight is placed in the center of the
+board. The guided
 flow takes about ten minutes and prints fitted gains, offsets, the inferred
 jug weights, and warnings if the session is under-constrained. The standing
 check at the end (the checkbox on the page; `--check` in the CLI) has you

@@ -457,7 +457,8 @@ _CALIBRATE_PAGE = """
   <div class="ac-stack">
     <p>You need one precisely known mass (anything a kitchen scale can verify
     — sub-kilogram works) and two heavy unweighed objects, such as full water
-    jugs, that each engage all four cells when centered. The guided flow takes
+    jugs, each of which is heavy enough to pull all four corner measurements
+    positive when the weight is placed in the center of the board. The guided flow takes
     about ten minutes; weighing pauses while it runs. The reasoning behind the
     procedure is in docs/calibration.md.</p>
     <form id="cal-start" class="ac-row ac-row--wrap" style="--ac-gap: 10px">

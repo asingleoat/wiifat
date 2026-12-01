@@ -15,6 +15,7 @@ from typing import Iterable, Sequence
 import matplotlib
 
 matplotlib.use("Agg")
+from matplotlib import font_manager  # noqa: E402
 from matplotlib import pyplot as plt  # noqa: E402
 
 from .colors import UNASSIGNED_COLOR
@@ -32,6 +33,15 @@ _CHART_INK = "#ff6b08"          # --ac-emit-90: axis labels
 _CHART_INK_SECONDARY = "#dd5800"  # --ac-emit-70: tick and legend text
 _CHART_DIM = "#ab4500"          # --ac-emit-50: spines, tick marks
 _CHART_TRACE = "#5b2500"        # --ac-emit-30: grid
+
+# The page's terminal face (TTF sibling of the woff2 the stylesheet uses;
+# matplotlib cannot read woff2), registered so amber charts can match.
+_TERMINAL_FONT_PATH = Path(__file__).resolve().parent / "static" / "fonts" / "VT323-Regular.ttf"
+if _TERMINAL_FONT_PATH.exists():
+    font_manager.fontManager.addfont(str(_TERMINAL_FONT_PATH))
+    _TERMINAL_FONT_FAMILY = "VT323"
+else:
+    _TERMINAL_FONT_FAMILY = "monospace"
 
 TREND_TAU_DAYS = 10.0
 _SECONDS_PER_DAY = 86_400.0
@@ -261,11 +271,24 @@ def render_chart_figure(
         figure.patch.set_facecolor(_CHART_SCREEN)
         axis.set_facecolor(_CHART_SCREEN)
         axis.title.set_color(_CHART_INK_BRIGHT)
-        axis.xaxis.label.set_color(_CHART_INK)
-        axis.yaxis.label.set_color(_CHART_INK)
-        pounds_axis.yaxis.label.set_color(_CHART_INK)
-        axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
-        pounds_axis.tick_params(colors=_CHART_DIM, labelcolor=_CHART_INK_SECONDARY)
+        axis.title.set_fontfamily(_TERMINAL_FONT_FAMILY)
+        axis.title.set_fontsize(22)
+        for label in (axis.xaxis.label, axis.yaxis.label, pounds_axis.yaxis.label):
+            label.set_color(_CHART_INK)
+            label.set_fontfamily(_TERMINAL_FONT_FAMILY)
+            label.set_fontsize(17)
+        axis.tick_params(
+            colors=_CHART_DIM,
+            labelcolor=_CHART_INK_SECONDARY,
+            labelfontfamily=_TERMINAL_FONT_FAMILY,
+            labelsize=14,
+        )
+        pounds_axis.tick_params(
+            colors=_CHART_DIM,
+            labelcolor=_CHART_INK_SECONDARY,
+            labelfontfamily=_TERMINAL_FONT_FAMILY,
+            labelsize=14,
+        )
         for spine in (*axis.spines.values(), *pounds_axis.spines.values()):
             spine.set_color(_CHART_DIM)
         if legend is not None:
@@ -273,6 +296,8 @@ def render_chart_figure(
             legend.get_frame().set_edgecolor(_CHART_DIM)
             for text in legend.get_texts():
                 text.set_color(_CHART_INK_SECONDARY)
+                text.set_fontfamily(_TERMINAL_FONT_FAMILY)
+                text.set_fontsize(15)
     figure.tight_layout()
     return figure
 

@@ -105,8 +105,10 @@ _STYLE = """
    the one deliberate break from the monochrome discharge ramp: identity
    stays hued. */
 /* Half-strength plasma: scatter is how much light reaches the halo
-   (neon = 1.0 by definition), spread is its square root. */
-:root { --ac-halo-scatter: 0.5; --ac-halo-spread: 0.71; }
+   (neon = 1.0 by definition), spread is its square root. Micro type is
+   doubled from the 8px default — an integer multiple of the Silkscreen
+   bitmap grid, so it scales crisp. */
+:root { --ac-halo-scatter: 0.5; --ac-halo-spread: 0.71; --ac-type-micro: 16px; }
 .ac-screen__body { max-width: 1100px; margin: 0 auto; }
 [hidden] { display: none !important; }
 .console-footer { margin: 32px 0 16px; }
@@ -231,9 +233,8 @@ _DASHBOARD = """
 <div class="ac-screen ac-bloom">
 <span class="ac-mesh"></span>
 <main class="ac-screen__body">
-<header class="masthead"><h1>WiiFat</h1><span class="ac-badge">Mass telemetry console</span></header>
+<header class="masthead"><h1>WiiFat</h1></header>
 <div id="live-panel" class="ac-panel">
-  <span class="ac-panel__title">Live</span>
   <div class="ac-stack">
     <div id="live-message" class="ac-statusbar" role="status">{{ status.message }}</div>
     <div id="live-detail" class="live-detail"></div>
@@ -248,7 +249,6 @@ _DASHBOARD = """
 </div>
 
 <div class="ac-panel ac-panel--dim">
-  <span class="ac-panel__title">Mass trend</span>
   <div class="ac-stack">
     <form class="chart-window" method="get" action="{{ url_for('dashboard') }}">
       <label>Show <span class="ac-select"><select class="ac-input" name="window" onchange="this.form.submit()">
@@ -261,7 +261,6 @@ _DASHBOARD = """
 </div>
 
 <div class="ac-panel">
-  <span class="ac-panel__title">Users</span>
   <div class="ac-stack">
     <form method="post" action="{{ url_for('create_user_route') }}" class="ac-row ac-row--wrap" style="--ac-gap: 8px">
       <input name="name" required placeholder="Name">
@@ -427,7 +426,6 @@ _USER_PAGE = """
 {% if user.mu_kg is not none %}μ {{ user.mu_kg|weight }},
 σ {{ user.sigma_kg|weight }}{% else %}unseeded{% endif %}.</p>
 <div class="ac-panel ac-panel--dim">
-  <span class="ac-panel__title">Mass trend</span>
   <div class="ac-stack">
     <form class="chart-window" method="get" action="{{ url_for('user_page', user_id=user.id) }}">
       <label>Show <span class="ac-select"><select class="ac-input" name="window" onchange="this.form.submit()">
@@ -451,7 +449,6 @@ _USER_PAGE = """
 </div>
 
 <div class="ac-panel">
-  <span class="ac-panel__title">History</span>
   <div class="ac-table-scroll"><table class="ac-table"><tr><th>Time</th><th>Weight</th><th>Method</th><th></th></tr>
 {% for item in history %}<tr><td>{{ item.timestamp|timestamp }}</td><td>{{ item.weight_kg|weight }}</td>
 <td>{{ item.assign_method or '—' }}</td><td>{% if item.source == 'manual' %}<form class="inline" method="post" action="{{ url_for('delete_measurement_route', measurement_id=item.id) }}"><button type="submit">Delete</button></form>{% else %}<form method="post" action="{{ url_for('unassign_route') }}"><input type="hidden" name="measurement_id" value="{{ item.id }}"><button>Unassign</button></form>{% endif %}</td></tr>

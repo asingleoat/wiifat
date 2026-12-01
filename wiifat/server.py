@@ -96,52 +96,30 @@ def _requested_chart_window() -> chart.ChartWindow:
 
 
 _STYLE = """
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Serif+Display:wght@900&family=Shippori+Mincho+B1:wght@600&display=swap">
-<link rel="stylesheet" href="/static/nerv-ui.css">
-<link rel="stylesheet" href="/static/crt-effects.css">
 <style>
-body { max-width: 1100px; margin: 1.25rem auto; padding: 0 1rem; font-size: 13px; color: var(--steel); }
-a { color: var(--wire-cyan); text-decoration: none; }
-a:hover { background: var(--wire-cyan); color: #000; }
-.masthead { display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap; border-bottom: 2px solid var(--nerv-orange); padding-bottom: .35rem; margin-bottom: 1.1rem; }
-h1 { font-family: var(--font-title); font-weight: 900; font-size: 2.4rem; color: var(--nerv-orange); text-transform: uppercase; transform: scaleX(0.82); transform-origin: left; }
-.masthead .jp { font-family: var(--font-mincho); color: var(--nerv-orange-dim); font-size: 1rem; }
-.masthead .classification { margin-left: auto; color: var(--steel-dim); font-size: .68rem; letter-spacing: .35em; text-transform: uppercase; }
-h2 { color: var(--nerv-orange); font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; border-bottom: 1px solid var(--steel-line); padding-bottom: .25rem; margin: 1.6rem 0 .6rem; }
-h2::before { content: "▸ "; color: var(--nerv-orange-dim); }
-table { border-collapse: collapse; width: 100%; margin: .5rem 0 1.4rem; }
-th { text-align: left; color: var(--nerv-orange); text-transform: uppercase; font-size: .7rem; letter-spacing: .18em; font-weight: 400; border-bottom: 1px solid var(--nerv-orange-dim); padding: .3rem .45rem; }
-td { text-align: left; color: var(--data-green); border-bottom: 1px solid var(--steel-faint); padding: .35rem .45rem; vertical-align: top; }
-tr:hover td { background: var(--void-panel); }
-.badge { display: inline-block; padding: .1rem .5rem; color: #fff; font-weight: 700; }
-.status { background: var(--void-panel); border: 1px solid var(--nerv-orange-dim); padding: 1.35rem .8rem .65rem; position: relative; }
-.status::before { content: "SYSTEM STATUS ・ 状態"; position: absolute; top: .3rem; left: .8rem; font-size: .62rem; letter-spacing: .3em; color: var(--nerv-orange); }
-.live-message { font-size: 1.2rem; font-weight: 700; color: var(--data-green); text-shadow: 0 0 10px rgba(80, 255, 80, 0.5); }
-.live-detail { margin-top: .35rem; color: var(--steel); }
-.progress-track { height: .55rem; margin-top: .5rem; background: var(--void-raised); border: 1px solid var(--nerv-orange-dim); overflow: hidden; }
-.progress-fill { width: 0; height: 100%; background: var(--nerv-orange); transition: width .15s linear; }
+body { font-family: sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+h1, h2 { margin-bottom: .5rem; }
+table { border-collapse: collapse; width: 100%; margin: .75rem 0 1.5rem; }
+th, td { text-align: left; border-bottom: 1px solid #ddd; padding: .45rem; vertical-align: top; }
+.badge { display: inline-block; border-radius: .8rem; padding: .15rem .55rem; color: #fff; }
+.status { padding: .65rem; background: #f2f5f7; border-radius: .3rem; }
+.live-message { font-size: 1.15rem; font-weight: 600; }
+.live-detail { margin-top: .35rem; }
+.progress-track { height: .7rem; margin-top: .5rem; background: #d8dde1; border-radius: .4rem; overflow: hidden; }
+.progress-fill { width: 0; height: 100%; background: #3d8b5f; transition: width .15s linear; }
 form.inline { display: inline; margin-right: .25rem; }
-input, select, button { background: #000; color: var(--data-green); border: 1px solid var(--nerv-orange-dim); font-family: var(--font-sys); font-size: .78rem; padding: .28rem .45rem; margin: .15rem; }
-input::placeholder { color: var(--steel-dim); }
-button { color: var(--nerv-orange); text-transform: uppercase; letter-spacing: .12em; cursor: pointer; }
-button:hover { background: var(--nerv-orange); color: #000; }
-button.small { font-size: .62rem; padding: .12rem .3rem; }
+input, button { padding: .3rem .45rem; margin: .15rem; }
+button.small { font-size: .8rem; padding: .15rem .35rem; }
 .user-heading { display: flex; align-items: center; gap: .4rem; }
-.user-heading h1 { font-family: var(--font-sys); font-size: 1.5rem; transform: none; text-transform: none; }
-.muted { color: var(--steel-dim); }
-img.chart { width: 100%; max-width: 900px; border: 1px solid var(--steel-line); display: block; }
-label { color: var(--steel); }
+.muted { color: #666; }
+img.chart { width: 100%; max-width: 900px; }
 </style>
 """
 
 
 _DASHBOARD = """
 <!doctype html><title>WiiFat</title>{{ style|safe }}
-<header class="masthead">
-  <h1>Wiifat</h1>
-  <span class="jp">体重測定システム</span>
-  <span class="classification">Personal mass telemetry</span>
-</header>
+<h1>WiiFat</h1>
 <div id="live-panel" class="status">
   <div id="live-message" class="live-message">{{ status.message }}</div>
   <div id="live-detail" class="live-detail"></div>

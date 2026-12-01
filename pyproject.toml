@@ -18,6 +18,3 @@ wiifat = "wiifat.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["wiifat*"]
-
-[tool.setuptools.package-data]
-wiifat = ["static/*"]

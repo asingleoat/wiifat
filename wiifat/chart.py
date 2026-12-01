@@ -28,15 +28,6 @@ _SECONDS_PER_WEEK = 7.0 * _SECONDS_PER_DAY
 _SLOPE_WINDOW_DAYS = 14.0
 _MIN_SLOPE_SPAN_DAYS = 2.0
 
-# NERV console chart chrome (matches wiifat/static/nerv-ui.css tokens)
-_CHART_VOID = "#000000"
-_CHART_PANEL = "#0c0c0a"
-_CHART_ORANGE = "#ff9830"
-_CHART_ORANGE_DIM = "#c87020"
-_CHART_GREEN_DIM = "#30bb30"
-_CHART_STEEL = "#d8d8d0"
-_CHART_STEEL_DIM = "#888880"
-
 
 @dataclass(frozen=True)
 class ChartWindow:
@@ -163,7 +154,7 @@ def render_chart_png(
     """Render a general or per-user history chart as PNG bytes."""
     figure = render_chart_figure(db_path, days, user_id=user_id, now=now)
     output = BytesIO()
-    figure.savefig(output, format="png", dpi=140, facecolor=figure.get_facecolor())
+    figure.savefig(output, format="png", dpi=140)
     plt.close(figure)
     return output.getvalue()
 
@@ -239,9 +230,10 @@ def render_chart_figure(
     axis.set_title(title)
     axis.set_xlabel("Date (UTC)")
     axis.set_ylabel("Weight (kg)")
-    axis.grid(alpha=0.3, color=_CHART_GREEN_DIM, linewidth=0.6)
+    axis.grid(alpha=0.25)
     handles, labels = axis.get_legend_handles_labels()
-    legend = axis.legend(handles, labels) if handles else None
+    if handles:
+        axis.legend(handles, labels)
     figure.autofmt_xdate()
     if cutoff is not None:
         axis.set_xlim(_as_datetime(cutoff), _as_datetime(reference_time))
@@ -249,20 +241,6 @@ def render_chart_figure(
     low, high = axis.get_ylim()
     pounds_axis.set_ylim(low * POUNDS_PER_KG, high * POUNDS_PER_KG)
     pounds_axis.set_ylabel("Weight (lb)")
-    figure.patch.set_facecolor(_CHART_VOID)
-    axis.set_facecolor(_CHART_VOID)
-    axis.title.set_color(_CHART_ORANGE)
-    for styled_axis in (axis, pounds_axis):
-        styled_axis.xaxis.label.set_color(_CHART_ORANGE)
-        styled_axis.yaxis.label.set_color(_CHART_ORANGE)
-        styled_axis.tick_params(colors=_CHART_STEEL_DIM, labelcolor=_CHART_STEEL)
-        for spine in styled_axis.spines.values():
-            spine.set_color(_CHART_STEEL_DIM)
-    if legend is not None:
-        legend.get_frame().set_facecolor(_CHART_PANEL)
-        legend.get_frame().set_edgecolor(_CHART_ORANGE_DIM)
-        for text in legend.get_texts():
-            text.set_color(_CHART_STEEL)
     figure.tight_layout()
     return figure
 

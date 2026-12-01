@@ -12,14 +12,19 @@ Board in Dolphin).
 
 - **Automatic scale**: step-on detection, stable-window capture, dynamic
   tare, SQLite logging — no buttons, no app on your phone.
-- **Real calibration** (`wiifat calibrate`, or the guided wizard at
-  `/calibrate` in the dashboard): per-cell gains and offsets from one small
+- **Real calibration** (`wiifat calibrate`, or the guided wizard on the
+  dashboard's Board setup page): per-cell gains and offsets from one small
   kitchen-scale-verified mass plus two unweighed heavy objects (water
   jugs). Recovers offsets that taring cannot see — including cells whose
   readings clip to zero. While the web wizard runs, the daemon pauses
   weighing and auto power-off, then reloads the new fit when it finishes.
   Math and identifiability analysis in
   [docs/calibration.md](docs/calibration.md).
+- **Browser-first setup**: the dashboard footer links a Board setup page
+  that covers the whole quickstart without a terminal — Bluetooth pairing
+  (it tells you when to press SYNC), a live readout of uncalibrated raw
+  cell values, and the calibration wizard, all streamed over SSE with
+  errors and remedies surfaced on the page.
 - **Multi-user**: named users with per-user colors; weigh-ins auto-assigned
   by a Bayesian recognizer (per-user weight belief + an explicit
   unknown-person hypothesis), ambiguous ones queue for a one-tap claim.
@@ -112,9 +117,10 @@ nix develop
 python -m wiifat monitor
 ```
 
-Live readout of all four cells plus the total. Put a known weight on the
-board; expect the total to be in the right neighborhood but potentially
-biased — that's what calibration fixes.
+Live readout of all four cells plus the total, straight from the board and
+uncalibrated: put a known weight on and expect the total to land only in
+the right neighborhood. Also available as Live readout on the Board setup
+page.
 
 ### 3. Calibrate
 
@@ -122,7 +128,8 @@ biased — that's what calibration fixes.
 python -m wiifat calibrate --check
 ```
 
-You need: one precisely known mass (anything your kitchen or coffee scale
+The same flow also runs in the browser from the Board setup page. You
+need: one precisely known mass (anything your kitchen or coffee scale
 can verify — sub-kilogram is fine) and two heavy unweighed objects (full
 water jugs work) that each engage all four cells when centered. The guided
 flow takes about ten minutes and prints fitted gains, offsets, the inferred

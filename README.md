@@ -92,65 +92,80 @@ logged measurements.
 
 ## Quickstart
 
-### 1. Pair
+### 1. Start the server
+
+```sh
+nix develop
+python -m wiifat serve          # scale daemon + dashboard on 127.0.0.1:8480
+```
+
+This comes first: every later step runs from the dashboard's **Board
+setup** page, linked in its footer. (For a permanent systemd install see
+the NixOS deployment section below — the quickstart is the same against
+it.)
+
+Getting a machine from zero to a running server — input-group access,
+BlueZ settings, service wiring — is exactly the kind of chore a coding
+agent does well. Point one (Claude Code or similar) at this repository and
+ask it to get `wiifat serve` running; this README plus the nix dev shell
+contain everything it needs.
+
+### 2. Pair
+
+From the Board setup page, **Start pairing** — or from a terminal:
 
 ```sh
 ./scripts/pair.sh
 ```
 
-(or, once the server is running, use the **Board setup** page linked from
-the dashboard footer — it walks pairing, a live readout, and calibration
-from the browser.)
-
-Press the red SYNC button inside the battery compartment while it scans
-(LEDs blink ~20 s per press; press again if needed). The script pairs,
-trusts, and connects; from then on the board's front power button
-reconnects it. If the connect is rejected, BlueZ ≥ 5.62 defaults to
+Either way, press the red SYNC button inside the battery compartment
+while it scans (LEDs blink ~20 s per press; press again if needed). The
+flow pairs, trusts, and connects; from then on the board's front power
+button reconnects it. If the connect is rejected, BlueZ ≥ 5.62 defaults to
 `ClassicBondedOnly=true` in `/etc/bluetooth/input.conf`, which some Wii
 peripherals trip over — set it to `false` (NixOS:
 `hardware.bluetooth.input.General.ClassicBondedOnly = false;`).
 
-### 2. Sanity-check
+### 3. Sanity-check
+
+From the Board setup page, **Start readout** — or from a terminal:
 
 ```sh
-nix develop
 python -m wiifat monitor
 ```
 
-Live readout of all four cells plus the total, straight from the board and
-uncalibrated: put a known weight on and expect the total to land only in
-the right neighborhood. Also available as Live readout on the Board setup
-page.
+Either shows a live readout of all four cells plus the total, straight
+from the board and uncalibrated: put a known weight on and expect the
+total to land only in the right neighborhood.
 
-### 3. Calibrate
+### 4. Calibrate
+
+From the Board setup page, **Start calibration** — or from a terminal:
 
 ```sh
 python -m wiifat calibrate --check
 ```
 
-The same flow also runs in the browser from the Board setup page. You
-need: one precisely known mass (anything your kitchen or coffee scale
+You need: one precisely known mass (anything your kitchen or coffee scale
 can verify — sub-kilogram is fine) and two heavy unweighed objects (full
 water jugs work) that each engage all four cells when centered. The guided
 flow takes about ten minutes and prints fitted gains, offsets, the inferred
-jug weights, and warnings if the session is under-constrained. `--check`
-ends with you standing on the board to compare raw vs corrected readings.
+jug weights, and warnings if the session is under-constrained. The standing
+check at the end (the checkbox on the page; `--check` in the CLI) has you
+stand on the board to compare raw vs corrected readings.
 Why this procedure and not "put a weight on each corner": see
 [docs/calibration.md](docs/calibration.md).
 
-### 4. Run
+### 5. Daily use
 
-```sh
-python -m wiifat scale          # headless logging daemon
-python -m wiifat serve          # daemon + web dashboard (default 127.0.0.1:8480)
-python -m wiifat log            # recent measurements
-python -m wiifat chart          # weight-history PNG
-```
-
-Daily use: press the board's power button, step on, walk away. The
+Press the board's power button, step on, walk away. The
 dashboard shows readiness ("step on to weigh"), a live stability progress
 bar while measuring, and the result with its user assignment; the board
 powers itself off shortly after.
+
+Everything also has a CLI fallback for headless or scripted use:
+`wiifat scale` (logging daemon without the web UI), `wiifat log`,
+`wiifat chart`, `wiifat monitor`, and `wiifat calibrate`.
 
 ## NixOS deployment
 

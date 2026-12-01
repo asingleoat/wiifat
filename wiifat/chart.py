@@ -54,8 +54,12 @@ def _register_font(filename: str, family: str, fallback: str) -> str:
 
 
 _TERMINAL_FONT_FAMILY = _register_font("VT323-Regular.ttf", "VT323", "monospace")
-_ROUNDED_FONT_FAMILY = _register_font("Nunito-Regular.ttf", "Nunito", "sans-serif")
-_register_font("Nunito-Bold.ttf", "Nunito", "sans-serif")
+# The TTFs' internal family name is upstream's "Rounded Mplus 1c", not
+# Google Fonts' "M PLUS Rounded 1c" display name.
+_ROUNDED_FONT_FAMILY = _register_font(
+    "MPLUSRounded1c-Regular.ttf", "Rounded Mplus 1c", "sans-serif"
+)
+_register_font("MPLUSRounded1c-Bold.ttf", "Rounded Mplus 1c", "sans-serif")
 
 TREND_TAU_DAYS = 10.0
 _SECONDS_PER_DAY = 86_400.0

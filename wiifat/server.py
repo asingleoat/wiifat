@@ -224,26 +224,55 @@ _WII_STYLE = """
 <style>
 /* Wii-inspired theme: the Shop Channel's glossy white-and-sky-blue look
    rebuilt from scratch — colors, gradients and shapes only, no Nintendo
-   assets. Nunito (OFL, vendored) stands in for the console's rounded
-   gothic. Served when the theme cookie says wii. */
+   assets. M PLUS Rounded 1c (OFL, vendored) stands in for the console's
+   rounded gothic: the same uniform-stroke skeleton with soft terminals.
+   Served when the theme cookie says wii. */
 @font-face {
-  font-family: "Nunito";
-  src: url("/static/fonts/Nunito-latin.woff2") format("woff2");
-  font-weight: 400 800;
+  font-family: "M PLUS Rounded 1c";
+  src: url("/static/fonts/MPLUSRounded1c-400-latin.woff2") format("woff2");
+  font-weight: 400;
   font-display: swap;
   unicode-range: U+0000-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2026, U+2192;
 }
 @font-face {
-  font-family: "Nunito";
-  src: url("/static/fonts/Nunito-latin-ext.woff2") format("woff2");
-  font-weight: 400 800;
+  font-family: "M PLUS Rounded 1c";
+  src: url("/static/fonts/MPLUSRounded1c-400-latin-ext.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2113;
+}
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  src: url("/static/fonts/MPLUSRounded1c-700-latin.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2026, U+2192;
+}
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  src: url("/static/fonts/MPLUSRounded1c-700-latin-ext.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2113;
+}
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  src: url("/static/fonts/MPLUSRounded1c-800-latin.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2026, U+2192;
+}
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  src: url("/static/fonts/MPLUSRounded1c-800-latin-ext.woff2") format("woff2");
+  font-weight: 800;
   font-display: swap;
   unicode-range: U+0100-02BA, U+1E00-1EFF, U+2113;
 }
 :root { color-scheme: light; }
 [hidden] { display: none !important; }
 body {
-  font-family: "Nunito", "Segoe UI", sans-serif;
+  font-family: "M PLUS Rounded 1c", "Segoe UI", sans-serif;
   /* The menu's pale grey glass with its faint horizontal scan texture. */
   background:
     repeating-linear-gradient(180deg, rgba(255, 255, 255, .5) 0 1px, transparent 1px 4px),

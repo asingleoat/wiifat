@@ -224,7 +224,11 @@ _FOOTER = """
 
 _DASHBOARD = """
 <!doctype html><title>WiiFat</title>{{ style|safe }}
-<body class="ac-screen ac-bloom">
+<body>
+<!-- The frame lives on a wrapper, not on body: ac-screen is overflow:clip,
+     which the viewport would inherit from body and stop the page scrolling.
+     The framework's docs pages use this same structure. -->
+<div class="ac-screen ac-bloom">
 <span class="ac-mesh"></span>
 <main class="ac-screen__body">
 <header class="masthead"><h1>WiiFat</h1><span class="ac-badge">Mass telemetry console</span></header>
@@ -307,6 +311,7 @@ _DASHBOARD = """
 </div>
 """ + _FOOTER + """
 </main>
+</div>
 </body>
 <script>
 (() => {
@@ -404,7 +409,8 @@ _DASHBOARD = """
 
 _USER_PAGE = """
 <!doctype html><title>{{ user.name }} — WiiFat</title>{{ style|safe }}{{ rename_style|safe }}
-<body class="ac-screen ac-bloom">
+<body>
+<div class="ac-screen ac-bloom">
 <span class="ac-mesh"></span>
 <main class="ac-screen__body">
 <p><a href="{{ url_for('dashboard') }}">← Dashboard</a></p>
@@ -453,6 +459,7 @@ _USER_PAGE = """
 </div>
 """ + _FOOTER + """
 </main>
+</div>
 </body>
 {{ rename_script|safe }}
 <script>

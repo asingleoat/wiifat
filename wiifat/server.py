@@ -441,9 +441,9 @@ _CALIBRATE_PAGE = """
 <div class="ac-panel">
   <span class="ac-panel__title">Live readout</span>
   <div class="ac-stack">
-    <p>Sanity-check the cells: put a known weight on the board and expect the
-    total in the right neighborhood, possibly biased — bias is what
-    calibration fixes. Weighing pauses while the readout is on.</p>
+    <p>Sanity-check the cells: the readout reports uncalibrated raw values
+    straight from the board, so expect a known weight to land only in the
+    right neighborhood. Weighing pauses while the readout is on.</p>
     <div class="ac-row ac-row--wrap" style="--ac-gap: 10px">
       <button id="mon-start" type="button">Start readout</button>
       <button id="mon-stop" type="button" hidden>Stop readout</button>
